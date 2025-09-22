@@ -1,0 +1,133 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+% import packages
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{comment}
+\usepackage[colorlinks=true, linkcolor=blue]{hyperref}
+\usepackage{float}
+\usepackage{amsfonts}
+
+
+\title{Création d'un agent autonome capable de jouer à 
+\\ \emph{Counter Strike 2}}
+\author{AMIGON Romain, GAUTHERET Cédric}
+
+\begin{document}
+\maketitle
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{cs2_wallpaper.jpg}
+\end{figure}
+
+\medskip
+
+\tableofcontents
+
+\newpage
+\section{Contexte du projet}
+
+Counter-Strike 2 (CS2) est un jeu de tir tactique à la première personne, jouable en ligne, où deux équipes — terroristes et antiterroristes — s'affrontent dans des manches rapides basées sur des objectifs (poser ou désamorcer une bombe, sauver des otages). Ce jeu repose sur la précision, la stratégie et les réflexes du joueur. C'est un jeu sur PC qui se joue au clavier et à la souris.
+\\\\
+De plus le choix du jeu est quelque peu pertinent car il est simple dans sa compréhension mais peut être très complexe lorsque l'on s'attarde à la stratégie et il est l'un des jeux compétitifs (\textit{esport}) ayant la scène la plus développée. C'est aussi l'un des jeux les plus suivis et connu au monde. 
+\\\\
+Notre projet consiste à créer un agent basé sur les réseaux de neurones, capable de prendre toutes les décisions pour jouer au jeu \emph{Counter Strike 2} de façon autonome à partir du flux d'images du jeu. Nous avons décidé d'utiliser le mode de jeu "match à mort" en chacun pour soi afin d'éviter de traiter le jeu d'équipe et certains composants rendant la prise de décisions difficile. Cependant, nous pourrons reconsidérer ce choix selon notre avancement dans le projet.
+Le traitement d'image (trouver les ennemis, différencier les murs des portes,...) et la prise de décision (viser, déplacer le personnage) à partir de ces informations rendent le projet complet. En effet, il fera sans doute appel à diverses architectures telles que les MLP, CNN ou encore LSTM.
+\\\\
+Dans un premier temps, nous essayons de partir de zéros, et en fonction des résultats obtenus nous pouvons nous aider de projets existants (par exemple YOLO \cite{ultralytics25} pour la détection d'objets). Nous comptons utiliser du python, avec les bibliothèques Keras, openCV, PyTorch cependant la question des performances du langages se posera.
+
+Les bots (personnages joués automatiquement par l'ordinateur) officiels du jeu ne sont pas basés sur des réseaux de neurones mais sur des scripts et logiques comportementales. Il existe des bots à base de deep-learning, cependant ce n'est pas des projets partagés. Il existe des parties du projets, en deep-learning et partagées, par exemple un auto-shooter (\hyperlink{https://ai.plainenglish.io/creating-a-machine-learning-auto-shoot-bot-for-cs-go-part-1-a2199e42629c}{Creating a Machine Learning Auto-shoot bot for CS:GO}). 
+
+Le projet vise à créer un bot autonome via des méthodes de deep-learning, cependant il a des limites, nous nous limitons au mode match à mort, chacun pour soi, nous limitons aussi le nombre de cartes, donc utiliser l'agent dans une carte non prévues, ou avec des textures non-prévues, peut donner un résultat aberrant.
+\\\\
+Pour ce projet il faut donc une partie réseau de neurones pour le traitement d'image et la prise de décision mais aussi gérer la connexion au jeu (récupérer les images et envoyer les commandes) sous contraintes de la fréquence de rafraichissement du jeu.
+
+\section{Objectifs}
+La question qui se pose est : \textit{\textbf{Comment décomposer et implémenter l'architecture d'un agent pour un jeu-vidéo FPS ?}}
+\\\\
+Pour répondre à cette question nous avons pensé à la décomposition suivante :
+\begin{itemize}
+    \item \textbf{Détecter les ennemis :}
+    Produire un modèle de réseaux de neurones capable de détecter les ennemis, de différencier la tête du corps afin d'optimiser les dégâts.
+    \item \textbf{Injection des input dans le jeu}
+    Le programme doit interagir automatiquement avec le jeu, donc les rotations de caméra, les clics-souris et les mouvements.
+    \item \textbf{Reconnaître les éléments de la map :}
+    Produire un modèle de détection d'objets afin de repérer les murs, les portes, les caisses, ... afin de connaître les mouvements possibles
+    \item \textbf{Décision pour le mouvement :}
+    A partir des informations déterminer les meilleurs mouvements
+    \item \textbf{Fusionner aimbot - mouvement :}
+    mettre en place la pipeline complète
+    \item \textbf{Contrainte de FPS (\textit{Frame per second}) :}
+    Le modèle final devra être assez léger et performant pour pouvoir tourner sur la machine en parallèle du jeu
+\end{itemize}
+
+\newpage
+\section{Planification prévisionnelle}
+
+\textbf{Étape 1 : Détection des ennemis}\\
+Création d'un modèle de détection des personnages ennemis en temps réel à partir du flux des images du jeu. C'est donc un problème de détection d'objets. Pour ce faire nous nous appuierons sur les \textit{datasets} suivants \cite{gunaydin23} et \cite{keremberke22}.
+
+Ces datasets contiennent des images des personnages du jeu dans différentes situation et chaque image est labellisée avec la position relative du corps du personnage présent sur l'image ainsi que de sa tête. Par ailleurs étant donné que l'objectif est de faire de la détection, certaines images ne contiennent pas de personnages et sont donc étiquetées avec une position "vide". 
+
+Ces deux jeux de données, bien qu'ils contiennent assez peu de données : quelques milliers seulement nous semble assez qualitatifs (images en couleur de large résolution).
+
+De plus, selon l'équipe jouée dans le jeu : "terroristes" ou "antiterroristes", le \textit{skin} (apparence) du personnage diffère donc nous nous concentrons dans un premier temps sur la détection de tous les personnages, quelle que soit leur appartenance. En effet, nous avons choisi le mode de jeu match à mort dans lequel chaque joueur joue en chacun pour soit et le but est simplement d'éliminer ses ennemis, sans distinction de la classe à laquelle ils appartiennent.
+\\\\
+Les datasets comportent une labellisation faisant la distinction de si la partie du corps labellisée appartient à une classe de personnages ou à l'autre, ce sera donc utile dans le cas où on intégrerait en plus la distinction entre les deux classes.
+
+En effet, si en partie bonus, on élargit notre agent au mode de jeu classique dans lequel l'objectif est de poser et désamorcer la bombe, selon la classe jouée par l'agent, il doit ou non tirer sur ses ennemis. Le jeu se joue en 5 contre 5 donc si l'agent joue un "terroriste" par exemple, il ne doit pas tirer sur ses 4 alliés portant la même apparence que lui mais doit tirer sur les 5 ennemis portant l'apparence d'un anti-terroriste et ce parce que le jeu contient du "tir allié".
+\\\\
+Si il nous manque des données, nous envisageons d'utiliser une méthode similaire à celle décrite dans l'article suivant afin de générer une scène semblable à celle du jeu pour pouvoir étiqueter automatiquement les images en générant nous même les scènes (choix du placement des personnages connu) \cite{sinko24}.
+
+Cette première sera à priori celle qui nous demandera le plus de temps puisque il faudra en plus de l'implémentation du modèle, de l'entraînement des des différents tests, réaliser un travail préalable sur les données pour les normaliser et les transformer (pré-traitement, choix de la résolution, couleur ou non, rognage nécessaire ?, choix de l'encodage des positions, etc).
+
+Ensuite, il faudra intégrer le contrôle de la souris pour permettre au modèle d'ajuster le viseur du personnage joué sur les ennemis. Ceci devrait être rendu possible notamment en python via l'utilisation du module \textbf{\texttt{PyAutoGUI}}.
+\\Échéancier : 13 octobre (on vise cette date en étant optimiste mais ce sera sûrement un peu plus tard)
+\\\\
+\textbf{Étape 2 : Déplacements}\\
+Création d'un modèle capable de prendre une décision à partir des informations du traitement d'image pour permettre à l'agent autonome de se mouvoir dans le jeu. Nous allons d'abord utiliser le traitement d'image pour repérer les murs, portes, objets, ... afin d'avoir assez d'informations pour se mouvoir, cependant en fonction des résultats nous pouvons utiliser l'API Game State Integration (\url{https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools}). 
+
+En effet, certaines informations telles que le nombre de balles restantes dans le chargeur qui sont des informations de HUD seront peut être plus simple à récupérer en interrogeant l'API du jeu que par de la vision par ordinateur.
+\\Échéancier : 3 novembre
+\\\\
+\textbf{Étape 3 : Fusions et optimisation}\\
+Fusionner les deux parties précédentes afin d'avoir un \textit{pipeline} unifié et complet des capacités de l'agent. Dans cette partie, il faudra allier les mouvement de la souris avec ceux du clavier.
+
+Par ailleurs, certaines règles seront peut-être à coder "en dur" afin de restreindre l'agent. En effet, Counter Strike est un jeu dans lequel se déplacer tout en tirant rend les tirs imprécis, il faudra donc empêcher l'agent de se déplacer lorsqu'il est entrain de tirer 
+
+Par ailleurs, certaines optimisations seront peut-être nécessaire pour rendre le modèle performant puisqu'il doit tourner sur une machine en parallèle du jeu. 
+\\Échéancier : 17 novembre
+\\\\
+\textbf{Étape Bonus}\\
+Enfin, en supplément, on essaiera d'ajouter davantage de mécanismes de gameplay tel que le jet d'utilitaires ("grenade explosive", "grenade fumigène", "cocktails molotov", etc) ou encore l'amorçage et le désamorçage de la bombe.
+\\Échéancier : à partir du 17 novembre selon avancement
+
+\medskip
+
+\noindent Pour réaliser ce projet, nous avons notamment à disposition nos machines personnelles avec une RTX5060 (version  latptop) + 16 Go RAM ou RTX4070Ti (version desktop) + 32 Go RAM.
+
+\medskip
+
+Ce projet n'a pas forcément d'intérêt intellectuel en soit si ce n'est "tricher sur un jeu" mais il nous offre un bac à sable dans lequel nous pourront nous initier et tester différents modèles et techniques de Machine et Deep Learning. Par ailleurs c'est un projet qui nous semble complet et assez ambitieux considérant la quantité d'optimisations et d'intégrations "intelligentes" qu'il est possible de faire.
+
+
+\newpage
+\section{Bibliographie}
+
+La première référence \cite{ultralytics25} est un renvoi vers la documentation du modèle YOLO11 permettant de faire de la détection d'objet.
+\\\\
+Ensuite, les références suivantes sont celles des jeux de données que l'on pense utiliser : \cite{gunaydin23} et \cite{keremberke22}.
+\\\\
+La troisième référence \cite{sinko24} est celle d'une thèse décrivant une méthode de reproduction de la carte \textit{de\_dust2} dans le moteur Unity afin d'utiliser un algorithme de génération automatique qui va placer les personnages dans différentes scène pour ensuite en faire une capture d'écran et produire un jeu de données. Nous utiliserons peut-être cette méthode ou nous en inspirerons qu'il nous manque des données.
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+
+
+\end{document}

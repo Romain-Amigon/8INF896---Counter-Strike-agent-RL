@@ -1,0 +1,407 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+% import packages
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{comment}
+\usepackage[colorlinks=true, linkcolor=blue]{hyperref}
+\usepackage{float}
+\usepackage{amsfonts}
+
+
+\title{Création d'un agent autonome capable de jouer à 
+\\ \emph{Counter Strike 2}}
+\author{AMIGON Romain, GAUTHERET Cédric}
+
+\begin{document}
+\maketitle
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{cs2_wallpaper.jpg}
+\end{figure}
+
+\medskip
+
+\tableofcontents
+
+\newpage
+\section{Contexte du projet}
+
+Counter-Strike 2 (CS2) est un jeu de tir tactique à la première personne, jouable en ligne, où deux équipes — terroristes et antiterroristes — s'affrontent dans des manches rapides basées sur des objectifs (poser ou désamorcer une bombe, sauver des otages). Ce jeu repose sur la précision, la stratégie et les réflexes du joueur. C'est un jeu sur PC qui se joue au clavier et à la souris.
+\\\\
+De plus le choix du jeu est quelque peu pertinent car il est simple dans sa compréhension mais peut être très complexe lorsque l'on s'attarde à la stratégie et il est l'un des jeux compétitifs (\textit{esport}) ayant la scène la plus développée. C'est aussi l'un des jeux les plus suivis et connu au monde. 
+\\\\
+Notre projet consiste à créer un agent basé sur les réseaux de neurones, capable de prendre toutes les décisions pour jouer au jeu \emph{Counter Strike 2} de façon autonome à partir du flux d'images du jeu. Nous avons décidé d'utiliser le mode de jeu "match à mort" en chacun pour soi afin d'éviter de traiter le jeu d'équipe et certains composants rendant la prise de décisions difficile. Cependant, nous pourrons reconsidérer ce choix selon notre avancement dans le projet.
+Le traitement d'image (trouver les ennemis, différencier les murs des portes,...) et la prise de décision (viser, déplacer le personnage) à partir de ces informations rendent le projet complet. En effet, il fera sans doute appel à diverses architectures telles que les MLP, CNN ou encore LSTM.
+\\\\
+Dans un premier temps, nous essayons de partir de zéros, et en fonction des résultats obtenus nous pouvons nous aider de projets existants (par exemple YOLO \cite{ultralytics25} pour la détection d'objets). Nous comptons utiliser du python, avec les bibliothèques Keras, openCV, PyTorch cependant la question des performances du langages se posera.
+
+Les bots (personnages joués automatiquement par l'ordinateur) officiels du jeu ne sont pas basés sur des réseaux de neurones mais sur des scripts et logiques comportementales. Il existe des bots à base de deep-learning, cependant ce n'est pas des projets partagés. Il existe des parties du projet, en deep-learning et partagées, par exemple un auto-shooter (\hyperlink{https://ai.plainenglish.io/creating-a-machine-learning-auto-shoot-bot-for-cs-go-part-1-a2199e42629c}{Creating a Machine Learning Auto-shoot bot for CS:GO}). 
+
+Le projet vise à créer un bot autonome via des méthodes de deep-learning, cependant il a des limites, nous nous limitons au mode match à mort, chacun pour soi, nous limitons aussi le nombre de cartes, donc utiliser l'agent dans une carte non prévues, ou avec des textures non-prévues, peut donner un résultat aberrant.
+\\\\
+Pour ce projet il faut donc une partie réseau de neurones pour le traitement d'image et la prise de décision mais aussi gérer la connexion au jeu (récupérer les images et envoyer les commandes) sous contraintes de la fréquence de rafraîchissement du jeu.
+
+\section{Revue de littérature}
+
+Pour ce projet, nous avons pensé à la problématique suivante : \textit{\textbf{Comment décomposer et implémenter l'architecture d'un agent pour un jeu-vidéo FPS ?}}
+\\\\
+Pour y répondre, il faut décomposer le projet en plusieurs parties qui feront appel à différentes architectures de Machine et Deep Learning.
+\\\\
+En premier lieu, nous avons pensé à utiliser une architecture CNN (Convolution Neural Network) pour détecter sur une image le corps et la tête d'un ennemi, ainsi, il nous faut un jeu de données contenant des images d'ennemis annotées avec la position de la tête et du corps de l'ennemi. Ainsi, nous avons remarqué les jeux de données \cite{keremberke22} et \cite{gunaydin23} qui correspondent à ces critères.
+
+\medskip
+
+Pour autant, les CNN demandent d'avoir un jeu de données assez conséquent, ainsi, s'il nous faut des données supplémentaires, nous avons pris note de l'approche utilisée dans cet article \cite{sinko24} qui permet des générer un jeu de données annoté pour le jeu.
+
+\subsection{Counter-Strike Character Object Detection via Dataset Generation}
+
+Cet article \cite{sinko24} présente une méthode de génération de données synthétiques pour entraîner un système de détection d'objets dans Counter-Strike. Les auteurs ont développé un pipeline de génération d'images dans Unity recréant fidèlement l'environnement du jeu, notamment la carte Dust 2 décompilée et les modèles de personnages. La particularité innovante réside dans l'utilisation du High Definition Render Pipeline pour le réalisme visuel et d'algorithmes d'Inverse Kinematics pour obtenir des poses de personnages naturelles. L'annotation automatique des images générées permet d'obtenir rapidement un vaste jeu de données labellisées.
+
+L'architecture de deep learning retenue est YOLOv9, choisie pour son équilibre entre vitesse et précision. Le modèle final, entraîné sur 20 000 images en 1280x720, atteint une précision de 0,97, surpassant les approches existantes.
+
+Cet article est intéressant dans son approche et c'est aussi pour nous l'occasion de parler de YOLO que l'on utilisera si notre propre modèle n'est pas assez robuste. En revanche, il se limite ici à une seule carte et nécessite donc de modéliser chaque carte du jeu dans Unity si on veut les intégrer au jeu de données. 
+
+Enfin, on trouve cette approche particulièrement intéressante pour Counter Strike car elle permet d'encoder les positions des joueurs sur l'image de manière exacte, en effet, comme on génère la scène, on en a la connaissance. Une approche traditionnelle consisterait en l'annotation manuelle d'image du jeu, on note les coordonnées de la tête du personnage sur l'image par exemple. Or Counter Strike est un jeu qui est souvent joué en 4/3 étiré, un format de résolution qui réduit le champ de vision mais permet d'étirer les personnages ennemis pour pouvoir les viser plus facilement de loin bien que leur hitbox reste inchangée. Ainsi, si on a la connaissance exacte des positions, on peut générer des images de la scène dans la résolution que l'on souhaite et ainsi correspondre aux résolutions de la plupart des joueurs.
+
+\medskip
+
+Par ailleurs, c'est aussi l'occasion de rappeler l'architecture sous-jacente au modèle pré-entraîné YOLO \cite{ultralytics25}. YOLO est un CNN Convolution Neural Network.
+\\\\
+\textbf{CNN}
+
+Les réseaux de neurones convolutifs sont des architectures conçues pour traiter des données structurées localement, comme les images, en exploitant les régularités spatiales.  
+Contrairement aux perceptrons multicouches (MLP), qui connectent chaque neurone à tous les neurones de la couche précédente, un CNN introduit deux idées clés :
+\begin{itemize}
+    \item \textit{poids partagés} : le même filtre est appliqué sur l’ensemble de l’espace d’entrée, réduisant drastiquement le nombre de paramètres ;
+    \item \textit{réceptif local} : chaque neurone n’est connecté qu’à une petite région de l’entrée, permettant l’extraction de motifs locaux.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{CNN_ex.png}
+    \caption{Exemple d'architecture d'un CNN}
+    \label{fig:cnn_ex}
+\end{figure}
+
+Soit une entrée $\mathbf{X} \in \mathbb{R}^{H \times W}$ (image en niveaux de gris) et un noyau de convolution $\mathbf{K} \in \mathbb{R}^{k \times k}$.  
+L’opération de convolution produit une carte de caractéristiques $\mathbf{Y}$ définie par :
+$$
+Y(i,j) = \sum_{u=1}^k \sum_{v=1}^k K(u,v) \, X(i+u-1, j+v-1).
+$$
+
+Dans le cas d’images couleur, on considère un tenseur d’entrée $\mathbf{X} \in \mathbb{R}^{H \times W \times C}$ et des filtres $\mathbf{K} \in \mathbb{R}^{k \times k \times C}$, de sorte que chaque filtre combine l’information des différentes canaux (ex. RGB).
+
+Après convolution, une fonction d’activation non linéaire (ex. ReLU) est appliquée :
+$$
+Z(i,j) = \sigma\!\big( Y(i,j) + b \big).
+$$
+
+Plusieurs paramètres peuvent intervenir à cette opération notamment les valeurs du \textit{padding} et du \textit{stride}.
+
+\noindent Le \textit{padding} désigne le fait d'ajouter des points supplémentaires (souvent des pixels si on travaille avec des images) sur les contours du tenseur pour faciliter le calcul du noyeau aux bords du tenseur.
+
+\noindent Le \textit{stride} désigne de combien d'éléments (pixels pour une image) le noyau se déplace lors du calcul de la convolution.
+
+Un CNN est généralement composé de plusieurs types de couches :
+\begin{itemize}
+    \item \textit{Convolution + activation} : extraction de motifs locaux (bords, textures, formes).
+    \item \textit{Pooling} (sous-échantillonnage, ex. max-pooling) : réduction de la dimension spatiale et invariance locale.
+    \item \textit{Couches entièrement connectées} : en fin de réseau, elles agrègent les caractéristiques extraites pour produire la sortie (ex. classification).
+\end{itemize}
+
+La propagation avant dans un CNN consiste à appliquer successivement convolutions, activations et pooling pour produire une représentation de l’entrée.  
+Comme pour le MLP, l’entraînement repose sur la minimisation d’une fonction de coût $L$ par descente de gradient et rétropropagation.  
+La rétropropagation dans un CNN suit le même principe que dans un MLP, mais en tenant compte de la structure particulière des filtres partagés.  
+Les gradients s’écrivent par exemple :
+$$
+\frac{\partial L}{\partial K(u,v)} = \sum_{i,j} \delta(i,j) \, X(i+u-1, j+v-1),
+$$
+où $\delta(i,j)$ est l’erreur rétropropagée au niveau de la sortie $Y(i,j)$.
+
+Les CNN exploitent la structure spatiale des données pour apprendre automatiquement des représentations hiérarchiques : des caractéristiques simples (bords, motifs) dans les premières couches, jusqu’à des caractéristiques complexes (objets, formes globales) dans les couches profondes.  
+Ils constituent la base de l’apprentissage profond moderne pour la vision par ordinateur, et ont inspiré de nombreuses variantes adaptées à d’autres domaines (séries temporelles, données 3D, etc.).
+\\\\
+Cette architecture est la première que l'on souhaite mettre en place dans ce projet pour permettre la mise en place d'un \textit{aimbot}.
+
+\subsection{Counter-Strike Deathmatch with Large-Scale Behavioural Cloning}
+
+Cet article \cite{pearce21} présente une approche d'apprentissage par clonage comportemental pour développer un agent autonome dans Counter-Strike: Global Offensive (CS:GO). L'agent, un réseau de neurones profond, est entraîné à partir d'images pour reproduire le comportement de joueurs humains dans le mode "Deathmatch".
+
+Le clonage comportemental, ou behavioural cloning, est une méthode d’apprentissage supervisé issue de l’imitation learning. Son principe repose sur l’idée simple que l’agent peut apprendre à jouer à un jeu ou à exécuter une tâche complexe simplement en observant et en imitant des démonstrations humaines, plutôt qu’en apprenant par essai-erreur comme dans le renforcement. Concrètement, le modèle reçoit en entrée l’état observé du jeu (par exemple une image ou une séquence d’images issues de l’écran) et apprend à prédire l’action qu’un joueur humain aurait effectuée dans cette même situation (avancer, tirer, sauter, recharger, etc.). Cette approche transforme donc un problème de prise de décision séquentielle — normalement difficile à optimiser par des récompenses différées — en une tâche de classification ou de régression standard, où le réseau de neurones minimise l’erreur entre les actions humaines et celles qu’il produit.
+
+Les chercheurs ont donc choisi le clonage comportemental pour entraîner un agent à partir de données humaines, exploitant le comportement de vrais joueurs pour apprendre une politique crédible et efficace. Cependant, recueillir des démonstrations précises est coûteux et limité, c’est pourquoi les auteurs ont développé une méthode d’apprentissage en deux étapes, combinant quantité et qualité de données.
+
+La première étape consiste à entraîner le modèle sur un vaste ensemble de données dites « bruitées », comprenant 5,5 millions de frames — soit environ 95 heures de jeu — collectées automatiquement en mode spectateur sur des serveurs publics. Dans ce contexte, les actions exactes des joueurs ne sont pas accessibles, car seules les images et les métadonnées (position, vitesse, orientation, munitions, etc.) sont disponibles. Pour pallier cela, les auteurs ont conçu un modèle inverse (inverse dynamics model) chargé d’estimer les actions probables à partir des variations observées dans ces métadonnées. Par exemple, une baisse du nombre de balles indique un tir, un déplacement vers l’avant traduit une pression sur la touche de mouvement correspondante. Cette approche produit des données approximatives mais à très grande échelle, ce qui permet d’initier le réseau avec une large variété de situations et de comportements humains, offrant une compréhension globale du jeu.
+
+La seconde étape vient corriger les limites de cette première phase. Elle repose sur un petit jeu de données « propres », d’environ 3,3 heures de jeu, enregistrées manuellement par un joueur expert. Contrairement aux données bruitées, ces enregistrements incluent les vraies actions clavier et souris, parfaitement alignées avec les images du jeu. Cette phase de fine-tuning permet au modèle, déjà préentraîné sur des comportements variés, de se spécialiser dans un style de jeu plus cohérent, précis et performant. En d’autres termes, le modèle apprend d’abord à “jouer comme un humain moyen”, puis affine sa politique pour “jouer comme un bon joueur”. Cette approche à deux niveaux combine ainsi la diversité et la richesse statistique d’un grand ensemble de données avec la rigueur et la cohérence d’un jeu expert, aboutissant à un agent capable d’adopter un comportement réaliste et efficace, proche d’un joueur humain occasionnel.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{EfficientNetB0-ConvLSTM.png}
+    \caption{Figure de l'architecture tirée de l'article}
+    \label{fig:efficientnetb0}
+\end{figure}
+
+L'architecture du modèle combine un réseau EfficientNetB0 pour l'extraction de caractéristiques visuelles, suivi d'une couche ConvLSTM pour capter la temporalité et les mouvements. L'espace d'action est simplifié mais conserve une sortie pour les déplacements (touches WASD), les sauts, le rechargement, le tir et les mouvements de souris. Ces derniers sont discrétisés de manière non uniforme pour permettre une précision accrue autour du centre de l'écran, reflétant le comportement typique des joueurs humains.
+
+Les résultats montrent que l'agent atteint des performances comparables à celles d'un joueur occasionnel et dépasse le niveau de bots intégrés au jeu. Des tests de généralisation indiquent une capacité limitée à s'adapter à de nouvelles cartes, mais une amélioration est possible après un fine-tuning avec seulement 10 minutes de données supplémentaires.
+
+Pour notre projet, cet article est précieux à plusieurs égards. Il démontre la faisabilité d'un agent purement visuel, capable de naviguer, viser et tirer de manière crédible sans accès aux données internes du jeu. L'approche en deux phases – pré-entraînement sur données massives puis affinage sur démonstrations expertes – offre une méthodologie reproductible pour entraîner un agent performant avec une quantité raisonnable de données labellisées manuellement.
+
+Ainsi, cette méthodologie fait appel à une architecture combinant EfficientNetB0 et une couche de ConvLSTM.
+
+EfficientNetB0 est un CNN et ConvLSTM est une couche LSTM mais donc les entrées et sortie sont des tenseurs 3D (hauteur x largeur x canaux) au lieu de simple vecteur ce qui permet de traiter des données spatiaux-temporelles telles que des flux vidéo.
+\\\\
+\textbf{LSTM}
+
+Un LSTM (Long Short-Term Memory) est un type de réseau de neurones récurrent (RNN) spécialement conçu pour traiter des séquences de données, comme du texte, de la parole ou des séries temporelles. Il a été développé pour surmonter les limites des RNN classiques, notamment le problème du gradient qui disparaît ou explose, en introduisant une cellule mémoire capable de conserver des informations sur de longues périodes. Chaque cellule LSTM comporte trois portes multiplicatives : la porte d’entrée, qui décide quelles nouvelles informations intégrer à l’état interne ; la porte d’oubli, qui détermine quelles informations doivent être conservées ou supprimées ; et la porte de sortie, qui contrôle quelles informations de la cellule influencent la sortie. À chaque étape temporelle, l’unité reçoit l’entrée actuelle et l’état caché précédent, utilise les portes pour mettre à jour l’état interne et génère la sortie correspondante. Cette architecture permet aux LSTM de gérer efficacement les dépendances à long terme, d’éviter les problèmes liés aux gradients et de s’adapter à des séquences de longueur variable, ce qui les rend particulièrement adaptés à des tâches comme la traduction automatique, la reconnaissance vocale ou l’analyse de séries temporelles, contrairement aux RNN classiques dont la mémoire et la stabilité d’entraînement sont limitées.
+
+Pour formaliser le fonctionnement LSTM, il faut d'abord décrire le fonction d'un RNN (Recurrent Neural Network).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{rnn.jpg}
+    \caption{Architecture d'un RNN}
+    \label{fig:rnn}
+\end{figure}
+
+
+Un réseau de neurones récurrent (RNN) est une architecture conçue pour traiter des séquences en maintenant un état interne qui résume l’information accumulée au fil du temps. 
+
+On peut le voir simplement comme un MLP (Multi Layer Perceptron) classique pour lequel on aurait ajouté une boucle de retour à chaque neurone introduisant ainsi une "mémoire" de l'état précédent du neurone.
+
+On note $x_t$ l’entrée à l’instant $t$, $h_{t-1}$ l’état caché du pas précédent, et $h_t$ le nouvel état caché. L’objectif du RNN est de produire $h_t$ qui capture l’information pertinente de la séquence jusqu’à l’instant $t$, et éventuellement une sortie $y_t$.
+
+Le fonctionnement interne repose sur une mise à jour récursive de l’état caché :
+
+$$h_t = \phi(W_x x_t + U_h h_{t-1} + b_h)$$
+
+où $\phi$ est une fonction d’activation non linéaire, souvent $\tanh$ ou ReLU, $W_x$ et $U_h$ sont les matrices de poids appliquées respectivement à l’entrée et à l’état caché précédent, et $b_h$ est le biais associé. Cette formule montre que l’état caché à chaque instant est une combinaison des nouvelles informations $x_t$ et de la mémoire précédente $h_{t-1}$.
+
+La sortie du RNN, si elle est requise, est généralement calculée via :
+
+$$y_t = \psi(V h_t + c)$$
+
+où $V$ est la matrice de poids de sortie, $c$ le biais, et $\psi$ une fonction adaptée à la tâche (softmax pour classification, identité pour régression, etc.).
+
+Lors de l’entraînement, la rétropropagation à travers le temps (BPTT) permet de calculer les gradients des paramètres. On commence par calculer le gradient de la fonction de perte L par rapport à l’état caché :
+
+$$\delta h_t = \frac{\partial L}{\partial h_t} + U_h^T \delta h_{t+1}$$
+
+et on le propage à travers le temps en tenant compte de la dérivée de l’activation :
+
+$$\delta h_t \odot \phi’(W_x x_t + U_h h_{t-1} + b_h)$$
+
+Les gradients des poids et des biais sont ensuite obtenus en sommant les contributions de tous les instants :
+
+$$\frac{\partial L}{\partial W_x} = \sum_t \delta h_t \, x_t^T$$
+$$\frac{\partial L}{\partial U_h} = \sum_t \delta h_t \, h_{t-1}^T$$
+$$\frac{\partial L}{\partial b_h} = \sum_t \delta h_t$$
+
+Ainsi, un RNN maintient un état caché qui évolue récursivement pour encoder l’information de la séquence. Cependant, contrairement au LSTM, il n’a pas de mécanisme de portes pour contrôler ce flux d’information, ce qui peut provoquer des problèmes de gradient qui disparaît ou explose sur de longues séquences.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{lstm.png}
+    \caption{Architecture d'un LSTM}
+    \label{fig:lstm}
+\end{figure}
+
+On note $x_t$ l’entrée à l’instant $t$, $h_{t-1}$ l’état caché de l’instant précédent, et $C_{t-1}$ l’état de la cellule à ce même instant. L’objectif du LSTM est de produire un nouvel état de cellule $C_t$ et un nouvel état caché $h_t$ qui résument l’information pertinente jusqu’à l’instant $t$.
+
+Le fonctionnement interne repose sur plusieurs portes qui contrôlent le flux d’information. La porte d’oubli $f_t$ décide quelles informations de l’état de cellule précédent $C_{t-1}$ doivent être conservées ou oubliées. Mathématiquement, elle est définie par 
+$$f_t = \sigma(W_f x_t + U_f h_{t-1} + b_f)$$
+où $\sigma$ est la fonction sigmoïde, $W_f$ et $U_f$ sont les poids appliqués respectivement à l’entrée et à l’état caché, et $b_f$ est le biais associé. Cette porte produit des valeurs comprises entre $0$ et $1$, indiquant dans quelle proportion chaque composante de $C_{t-1}$ doit être conservée.
+
+La porte d’entrée $i_t$ décide quelles nouvelles informations vont être ajoutées à l’état de la cellule. Elle est calculée de manière similaire : $$i_t = \sigma(W_i x_t + U_i h_{t-1} + b_i)$$. En parallèle, le candidat de l’état de cellule $\tilde{C}t$ représente les nouvelles informations possibles à intégrer et est obtenu via une fonction tangente hyperbolique : 
+$$\tilde{C}t = \tanh(W_c x_t + U_c h{t-1} + b_c)$$
+L’état de cellule $C_t$ est ensuite mis à jour en combinant l’information conservée via la porte d’oubli et les nouvelles informations modulées par la porte d’entrée : 
+$$C_t = f_t \odot C{t-1} + i_t \odot \tilde{C}_t$$
+où $\odot$ représente la multiplication élément par élément.
+
+Enfin, la porte de sortie 
+$$o_t = \sigma(W_o x_t + U_o h_{t-1} + b_o)$$
+décide quelles informations de l’état de cellule vont être exposées à l’extérieur, c’est-à-dire transmises à l’état caché $h_t$. L’état caché est alors calculé comme 
+$$h_t = o_t \odot \tanh(C_t)$$
+permettant de moduler l’information avec la sortie de la cellule.
+
+Lors de l’entraînement, la rétropropagation à travers le temps (BPTT) permet de calculer les gradients des paramètres du LSTM. Pour ce faire, on commence par calculer le gradient de la fonction de perte $L$ par rapport à l’état caché
+$$\delta h_t = \frac{\partial L}{\partial h_t} + \delta h_{t+1}^{\text{recurrent}}$$
+puis on propage ces gradients à travers les portes et l’état de cellule. Le gradient de la porte de sortie est
+$$\delta o_t = \delta h_t \odot \tanh(C_t) \odot o_t \odot (1 - o_t)$$
+tandis que le gradient de l’état de cellule combine le gradient provenant de l’état caché et de la cellule suivante : 
+$$\delta C_t = \delta h_t \odot o_t \odot (1 - \tanh^2(C_t)) + \delta C_{t+1} \odot f_{t+1}$$
+Les gradients des autres portes et du candidat de l’état de cellule sont calculés de manière similaire, chacun modulé par sa fonction d’activation. Enfin, les gradients des paramètres (poids et biais) sont obtenus en sommant les contributions de tous les instants : par exemple, 
+$$\frac{\partial L}{\partial W_x} = \sum_t \delta_x \, x_t^T$$
+où $x$ peut être la porte d’entrée, d’oubli, de sortie ou le candidat, et $\delta_x$ le gradient associé à cette porte.
+
+En résumé, le LSTM utilise un mécanisme de portes pour contrôler précisément quelles informations mémoriser, mettre à jour ou oublier, et cette structure permet de propager efficacement les gradients sur de longues séquences, évitant ainsi les problèmes classiques des RNN.
+\\\\
+Le ConvLSTM remplace le produit matriciel dense (produit terme à terme) par un produit de convolution.
+
+\subsection{GAN-Aimbots: Using Machine Learning for Cheating in First Person Shooters}
+
+L’article \cite{kanervisto22} explore une utilisation originale et controversée du machine learning dans les jeux vidéo de tir à la première personne. Son objectif n’est pas de concevoir un agent de jeu autonome à but compétitif, mais plutôt de démontrer comment les progrès récents de l’intelligence artificielle — notamment les réseaux génératifs adversariaux (GANs) — peuvent être utilisés pour produire un comportement artificiel indiscernable d’un joueur humain, ici sous la forme d’un aimbot (programme d’aide à la visée). Cette étude, bien que centrée sur la triche, a des implications directes pour le développement d’agents intelligents capables d’interagir de façon crédible et réaliste dans des environnements FPS comme Counter-Strike 2.
+
+Les auteurs commencent par dresser un panorama complet des techniques de triche et des stratégies de détection utilisées dans les jeux multijoueurs compétitifs. Ils distinguent les approches classiques (modification du code, lecture mémoire, injection logicielle) des approches modernes reposant sur la vision par ordinateur et le deep learning. Dans ce contexte, ils proposent un nouveau concept : un GAN-Aimbot, c’est-à-dire un agent qui apprend à générer des trajectoires de souris « humaines » pour viser des ennemis, en imitant le style et les micro-mouvements des joueurs réels. Contrairement aux aimbots traditionnels, souvent détectables à cause de leur précision parfaite ou de leurs mouvements mécaniques, celui-ci génère des comportements réalistes, rendant la détection par les systèmes anti-triche beaucoup plus difficile.
+\\\\
+\textbf{GAN}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{GAN.png}
+    \caption{Illustration du principe d'un GAN}
+    \label{fig:gan}
+\end{figure}
+
+Sur le plan technique, l’architecture du GAN-Aimbot repose sur un réseau génératif adversarial (GAN), une méthode de deep learning composée de deux réseaux : un générateur et un discriminateur. Le générateur (G) apprend à produire des séquences de mouvements de souris (déplacements horizontaux et verticaux) qui imitent les trajectoires observées chez les humains, tandis que le discriminateur (D) apprend à distinguer ces trajectoires synthétiques des vraies données issues de joueurs. Les deux réseaux s’entraînent simultanément : le générateur tente de tromper le discriminateur, et celui-ci devient de plus en plus performant pour repérer les faux. Une fois l’entraînement terminé, le générateur est utilisé seul comme aimbot : il reçoit la position du joueur cible (l’ennemi le plus proche du viseur) et produit une série de micro-déplacements cohérents de souris permettant d’ajuster la visée. Cette approche se rapproche des méthodes d’imitation learning avec entraînement adversarial, mais ici l’agent n’est pas autonome : il agit comme une extension assistive du joueur humain, modifiant légèrement son contrôle de la souris pour améliorer sa précision sans comportement inhumain.
+\\\\
+Pour entraîner ce modèle, les chercheurs ont collecté environ 20 minutes de données de jeu humaines enregistrant les mouvements de souris pendant des combats dans ViZDoom (une version open-source de Doom adaptée à la recherche en IA). Chaque exemple de donnée contient un « contexte » (les derniers mouvements effectués) et un « objectif » (la direction du prochain ennemi à viser). Le générateur apprend à produire les prochains déplacements de souris permettant d’atteindre la cible tout en maintenant des trajectoires naturelles. Le réseau utilise des couches entièrement connectées (512 unités pour le discriminateur, 64 pour le générateur) avec une activation Exponential Linear Unit (ELU), et s’appuie sur une implémentation de type Wasserstein GAN pour stabiliser l’entraînement. Cette configuration simple mais efficace permet de générer des trajectoires fluides et humaines sans nécessiter un modèle visuel complexe.
+
+Pour un projet visant à développer un agent autonome jouant à Counter-Strike 2, cet article est extrêmement pertinent, non pour son aspect “triche”, mais pour sa démonstration de la puissance des modèles génératifs dans l’imitation de comportements humains réalistes. Le GAN-Aimbot constitue une preuve de concept d’un système capable d’apprendre à contrôler la souris avec des mouvements plausibles, exploitant les données humaines pour produire des actions continues et crédibles. Cette approche pourrait être adaptée pour un agent de CS2 capable non seulement de viser et tirer, mais aussi d’intégrer des micro-ajustements humains dans ses déplacements, sa gestion du recul ou l’utilisation des utilitaires comme les grenades. En intégrant un tel générateur de comportements dans un pipeline plus large — par exemple combiné à un modèle perceptif (EfficientNet ou ResNet) pour la vision et à une architecture récurrente (ConvLSTM) pour la temporalité — il serait possible de créer un agent à la fois efficace et naturel dans ses actions.
+
+Ainsi, cette article propose une autre approche de celles qu'on avait imaginé au départ avec l'utilisation d'un GAN. On veut partir du plus simple et commencer par l'implémentation d'un CNN classique ou simplement utiliser YOLO mais on prend note de cette méthode GAN pour une amélioration de notre visée automatique.
+
+\subsection{Learning to Move Like Professional Counter-Strike Players}
+
+L'article \cite{durst24} présente une approche novatrice pour créer des bots de jeu réalistes dans CS:GO en utilisant l'apprentissage automatique. Le système, nommé MLMove, repose sur un modèle de mouvement basé sur une architecture Transformer, entraîné par imitation sur un jeu de données de 123 heures de parties de joueurs professionnels. Ce modèle prédit les commandes de déplacement des joueurs en temps réel.
+
+On s’intéresse à cet article notamment pour la seconde partie de notre projet qui consistera à intégrer les déplacement du personnage notre agent, il faut donc pour ce faire apprendre les cartes du jeu et leur cohérence. On avait pensé à de l'apprentissage par renforcement mais la méthode décrite dans cette article est tout autant intéressante et fait appel au Transformers, c'est donc aussi l'occasion pour nous d'en apprendre davantage sur ces derniers.
+
+Le modèle MLMove utilise une architecture transformer simplifiée et optimisée pour la contrainte temps réel. Il prend en entrée l'état actuel de chaque joueur sous forme de tokens, qui sont d'abord transformés par un réseau de neurones à trois couches (MLP) en embeddings de dimension 256. Ces embeddings sont ensuite traités par un encodeur transformer à quatre couches d'attention. Le modèle prédit une distribution de probabilité sur 97 actions de mouvement discrètes, couvrant les directions, les vitesses et le saut. Une optimisation clé a été de ne fournir en entrée que l'état actuel du jeu, et non un historique, pour éviter le biais d'inertie où le modèle aurait tendance à répéter la dernière action. De plus, le modèle prédit les actions pour les trois prochains intervalles de temps (0, 125 et 250 ms) pour améliorer la cohérence temporelle.
+
+Pour former ce modèle, les auteurs ont constitué un jeu de données spécialisé, CSKnow, à partir de 1156 heures de logs de parties professionnelles. Après filtrage pour se concentrer sur des situations similaires au mode "Retakes", le jeu de données final contient 123 heures de jeu échantillonné à 16 Hz. Le modèle a été entraîné par apprentissage supervisé standard en minimisant une perte d'entropie croisée entre les prédictions et les commandes de mouvement inférées des logs. L'entraînement, réalisé sur un seul GPU, ne prend que 1,5 heure, ce qui le rend utilisable dans un pipeline de développement de jeu.
+
+Pour notre projet, cet article fournit une preuve de concept solide qu'un modèle léger de type transformer, entraîné par imitation, peut générer des déplacements stratégiques et humains dans un environnement FPS complexe. L'architecture de MLMove constitue une excellente base pour le module de déplacement de notre agent. 
+Par ailleurs, son approche modulaire, où le mouvement est appris séparément des autres actions comme la visée et le tir est directement transférable. On pourrait étendre ce paradigme en entraînant un modèle similaire sur des données de CS2, en enrichissant les sorties du modèle ou en créant des modules supplémentaires pour gérer les autres mécaniques (telles que la visée). L'article suggère d'ailleurs cette possibilité en indiquant que des actions comme le tir pourraient être ajoutées comme paramètres des tokens de sortie.
+\\\\
+\textbf{Transformer}
+
+Un Transformer est un modèle de deep learning conçu pour traiter des séquences de données en capturant leurs dépendances internes, sans recourir à une structure séquentielle explicite comme les réseaux récurrents (RNN, LSTM). Il repose entièrement sur le mécanisme d’attention, qui permet à chaque élément d’une séquence d’interagir directement avec tous les autres. L’idée fondamentale est qu’une séquence — qu’il s’agisse d’un texte, d’un signal audio ou d’une image linéarisée — contient des relations globales, et que l’on peut apprendre à pondérer dynamiquement l’importance de ces relations à travers une structure purement matricielle, différentiable et parallélisable.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{transformer.png}
+    \caption{Architecture d'un Transformer}
+    \label{fig:transformer}
+\end{figure}
+
+On commence par représenter l’entrée comme une séquence de vecteurs continus. Si la séquence initiale contient $T$ éléments, on la décrit par une matrice $X = (x_1, x_2, \dots, x_T)$ où chaque vecteur $x_i \in \mathbb{R}^d$ correspond à l’embedding d’un token. Comme le Transformer ne traite pas les éléments dans un ordre séquentiel implicite, il faut lui fournir une information sur la position de chaque élément. On ajoute donc un encodage positionnel $p_i \in \mathbb{R}^d$ à chaque vecteur, de sorte que l’entrée effective de la première couche soit $z_i = x_i + p_i$. En pratique, ces encodages peuvent être calculés de manière déterministe (avec des sinusoïdes de fréquences différentes) ou appris directement comme des paramètres.
+
+Le coeur de l’architecture repose sur le mécanisme de self-attention. Pour chaque position $i$, le modèle apprend à combiner les informations provenant de toutes les autres positions $j$ de la séquence. Concrètement, on commence par projeter chaque vecteur d’entrée $z_i$ dans trois espaces linéaires distincts à l’aide de matrices de poids apprises :
+$$q_i = W_Q z_i, \quad k_i = W_K z_i, \quad v_i = W_V z_i$$
+avec $W_Q, W_K, W_V \in \mathbb{R}^{d \times d_k}$. Ces projections correspondent respectivement aux queries, keys, et values : les requêtes servent à interroger le contexte, les clés décrivent les éléments consultables, et les valeurs contiennent l’information à agréger.
+
+Pour déterminer combien un élément $i$ doit “attendre” un autre élément $j$, on calcule un score d’attention à l’aide du produit scalaire entre la query de $i$ et la key de $j$ :
+$$\text{score}(i, j) = \frac{q_i \cdot k_j^\top}{\sqrt{d_k}}$$
+Le facteur $\sqrt{d_k}$ stabilise la variance des gradients en empêchant les scores de croître avec la dimension. Ces scores sont ensuite normalisés avec un $softmax$, qui transforme la ligne de scores correspondant à la position $i$ en une distribution de probabilités :
+$$\alpha_{ij} = \frac{\exp(\text{score}(i, j))}{\sum_{j’=1}^T \exp(\text{score}(i, j’))}$$
+Ces coefficients $\alpha_{ij}$ représentent le poids d’attention accordé par le token $i$ au token $j$. La représentation mise à jour du token $i$ est alors une combinaison pondérée des valeurs $v_j$ de tous les tokens :
+$$\text{Attention}(z_i) = \sum_{j=1}^T \alpha_{ij} v_j$$
+Ce calcul permet à chaque position d’intégrer directement de l’information provenant de l’ensemble de la séquence, selon un schéma de dépendances appris.
+
+En pratique, on utilise plusieurs têtes d’attention en parallèle, appelées multi-head attention. Chaque tête dispose de ses propres matrices $W_Q$, $W_K$, $W_V$ et apprend à se concentrer sur des relations différentes (syntactiques, sémantiques ou structurelles). Si l’on note h le nombre de têtes, la sortie de la multi-head attention est la concaténation des résultats de chaque tête, suivie d’une projection linéaire :
+$$\text{MHA}(Z) = \text{Concat}(head_1, \dots, head_h) W_O$$
+où $W_O \in \mathbb{R}^{d \times d}$. Chaque head agit dans un sous-espace de dimension réduite $d_k = d / h$, de sorte que la concaténation retrouve la dimension initiale $d$.
+
+Le Transformer n’est pas constitué uniquement d’attention. Chaque bloc comprend également un réseau feed-forward positionnel (FFN), appliqué indépendamment à chaque position mais identique à travers celles-ci. Ce réseau consiste en deux couches linéaires séparées par une activation non linéaire :
+$$\text{FFN}(x) = W_2 \, \sigma(W_1 x + b_1) + b_2$$
+où $W_1 \in \mathbb{R}^{d_{\text{ff}} \times d}$ et $W_2 \in \mathbb{R}^{d \times d_{\text{ff}}}$, avec souvent $d_{\text{ff}} = 4d$.
+
+\medskip
+
+L’intérêt pratique majeur du Transformer vient de sa parallélisabilité. Contrairement aux RNN, qui doivent traiter les tokens un par un dans l’ordre, les Transformers calculent les attentions de toutes les positions simultanément grâce à une formulation matricielle entièrement vectorisée. Cela permet un apprentissage efficace sur des volumes massifs de données, en exploitant la puissance des GPU. L’inconvénient est que le coût mémoire et temporel du self-attention standard croît en $O(T^2)$, car il faut calculer et stocker toutes les paires d’interactions possibles. De nombreuses variantes (comme les Transformers linéaires ou FlashAttention) visent à réduire cette complexité pour les très longues séquences.
+
+
+\section{Objectifs}
+
+Pour répondre à notre problématique nous avons pensé à la décomposition suivante :
+\begin{itemize}
+    \item \textbf{Détecter les ennemis :}
+    Produire un modèle de réseaux de neurones capable de détecter les ennemis (CNN), de différencier la tête du corps afin d'optimiser les dégâts.
+    \item \textbf{Injection des input dans le jeu}
+    Le programme doit interagir automatiquement avec le jeu, donc les rotations de caméra, les clics-souris et les mouvements.
+    \item \textbf{Reconnaître les éléments de la map :}
+    Produire un modèle de détection d'objets afin de repérer les murs, les portes, les caisses, ... afin de connaître les mouvements possibles (LSTM et GAN - Apprentissage par renforcement)
+    \item \textbf{Décision pour le mouvement :}
+    A partir des informations déterminer les meilleurs mouvements
+    \item \textbf{Fusionner aimbot - mouvement :}
+    mettre en place la pipeline complète
+    \item \textbf{Contrainte de FPS (\textit{Frame per second}) :}
+    Le modèle final devra être assez léger et performant pour pouvoir tourner sur la machine en parallèle du jeu, cette contrainte nous obligera peut-être à privilégier efficacité et rapidité d'inférence à la précision
+\end{itemize}
+
+
+
+\section{Planification prévisionnelle}
+
+\textbf{Étape 1 : Détection des ennemis}\\
+Création d'un modèle de détection des personnages ennemis en temps réel à partir du flux des images du jeu. C'est donc un problème de détection d'objets. Pour ce faire nous nous appuierons sur les \textit{datasets} suivants \cite{gunaydin23} et \cite{keremberke22}.
+
+Ces datasets contiennent des images des personnages du jeu dans différentes situation et chaque image est labellisée avec la position relative du corps du personnage présent sur l'image ainsi que de sa tête. Par ailleurs étant donné que l'objectif est de faire de la détection, certaines images ne contiennent pas de personnages et sont donc étiquetées avec une position "vide". 
+
+Ces deux jeux de données, bien qu'ils contiennent assez peu de données : quelques milliers seulement nous semble assez qualitatifs (images en couleur de large résolution).
+
+De plus, selon l'équipe jouée dans le jeu : "terroristes" ou "antiterroristes", le \textit{skin} (apparence) du personnage diffère donc nous nous concentrons dans un premier temps sur la détection de tous les personnages, quelle que soit leur appartenance. En effet, nous avons choisi le mode de jeu match à mort dans lequel chaque joueur joue en chacun pour soit et le but est simplement d'éliminer ses ennemis, sans distinction de la classe à laquelle ils appartiennent.
+\\\\
+Les datasets comportent une labellisation faisant la distinction de si la partie du corps labellisée appartient à une classe de personnages ou à l'autre, ce sera donc utile dans le cas où on intégrerait en plus la distinction entre les deux classes.
+
+En effet, si en partie bonus, on élargit notre agent au mode de jeu classique dans lequel l'objectif est de poser et désamorcer la bombe, selon la classe jouée par l'agent, il doit ou non tirer sur ses ennemis. Le jeu se joue en 5 contre 5 donc si l'agent joue un "terroriste" par exemple, il ne doit pas tirer sur ses 4 alliés portant la même apparence que lui mais doit tirer sur les 5 ennemis portant l'apparence d'un anti-terroriste et ce parce que le jeu contient du "tir allié".
+\\\\
+Si il nous manque des données, nous envisageons d'utiliser une méthode similaire à celle décrite dans l'article suivant afin de générer une scène semblable à celle du jeu pour pouvoir étiqueter automatiquement les images en générant nous même les scènes (choix du placement des personnages connu) \cite{sinko24}.
+
+Cette première sera à priori celle qui nous demandera le plus de temps puisque il faudra en plus de l'implémentation du modèle, de l'entraînement des des différents tests, réaliser un travail préalable sur les données pour les normaliser et les transformer (pré-traitement, choix de la résolution, couleur ou non, rognage nécessaire ?, choix de l'encodage des positions, etc).
+
+Ensuite, il faudra intégrer le contrôle de la souris pour permettre au modèle d'ajuster le viseur du personnage joué sur les ennemis. Ceci devrait être rendu possible notamment en python via l'utilisation du module \textbf{\texttt{PyAutoGUI}}.
+\\Échéancier : 13 octobre (on vise cette date en étant optimiste mais ce sera sûrement un peu plus tard)
+\\\\
+\textbf{Étape 2 : Déplacements}\\
+Création d'un modèle capable de prendre une décision à partir des informations du traitement d'image pour permettre à l'agent autonome de se mouvoir dans le jeu. Nous allons d'abord utiliser le traitement d'image pour repérer les murs, portes, objets, ... afin d'avoir assez d'informations pour se mouvoir, cependant en fonction des résultats nous pouvons utiliser l'API Game State Integration (\url{https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools}). 
+
+En effet, certaines informations telles que le nombre de balles restantes dans le chargeur qui sont des informations de HUD seront peut être plus simple à récupérer en interrogeant l'API du jeu que par de la vision par ordinateur.
+\\Échéancier : 3 novembre
+\\\\
+\textbf{Étape 3 : Fusions et optimisation}\\
+Fusionner les deux parties précédentes afin d'avoir un \textit{pipeline} unifié et complet des capacités de l'agent. Dans cette partie, il faudra allier les mouvement de la souris avec ceux du clavier.
+
+Par ailleurs, certaines règles seront peut-être à coder "en dur" afin de restreindre l'agent. En effet, Counter Strike est un jeu dans lequel se déplacer tout en tirant rend les tirs imprécis, il faudra donc empêcher l'agent de se déplacer lorsqu'il est entrain de tirer 
+
+Par ailleurs, certaines optimisations seront peut-être nécessaire pour rendre le modèle performant puisqu'il doit tourner sur une machine en parallèle du jeu. 
+\\Échéancier : 17 novembre
+\\\\
+\textbf{Étape Bonus}\\
+Enfin, en supplément, on essaiera d'ajouter davantage de mécanismes de gameplay tel que le jet d'utilitaires ("grenade explosive", "grenade fumigène", "cocktails molotov", etc) ou encore l'amorçage et le désamorçage de la bombe.
+\\Échéancier : à partir du 17 novembre selon avancement
+
+\medskip
+
+\noindent Pour réaliser ce projet, nous avons notamment à disposition nos machines personnelles avec une RTX5060 (version  latptop) + 16 Go RAM ou RTX4070Ti (version desktop) + 32 Go RAM.
+
+\medskip
+
+Ce projet n'a pas forcément d'intérêt intellectuel en soit si ce n'est "tricher sur un jeu" mais il nous offre un bac à sable dans lequel nous pourront nous initier et tester différents modèles et techniques de Machine et Deep Learning. Par ailleurs c'est un projet qui nous semble complet et assez ambitieux considérant la quantité d'optimisations et d'intégrations "intelligentes" qu'il est possible de faire.
+
+
+\newpage
+\section{Bibliographie}
+
+La première référence \cite{ultralytics25} est un renvoi vers la documentation du modèle YOLO11 permettant de faire de la détection d'objet.
+\\\\
+Ensuite, les références suivantes sont celles des jeux de données que l'on pense utiliser : \cite{gunaydin23} et \cite{keremberke22}.
+\\\\
+La troisième référence \cite{sinko24} est celle d'une thèse décrivant une méthode de reproduction de la carte \textit{de\_dust2} dans le moteur Unity afin d'utiliser un algorithme de génération automatique qui va placer les personnages dans différentes scène pour ensuite en faire une capture d'écran et produire un jeu de données. Nous utiliserons peut-être cette méthode ou nous en inspirerons qu'il nous manque des données.
+\\\\
+Les références suivantes \cite{pearce21} \cite{kanervisto22} \cite{durst24} sont celles d'articles décrits dans la partie \textit{Revue de littérature} et qui permettent d'avoir une idée de la faisabilité du projet et des différentes méthodes que l'on peut utiliser.
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+
+
+\end{document}

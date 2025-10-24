@@ -45,7 +45,7 @@ Les bots (personnages joués automatiquement par l'ordinateur) officiels du jeu 
 
 Le projet vise à créer un bot autonome via des méthodes de deep-learning, cependant il a des limites, nous nous limitons au mode match à mort, chacun pour soi, nous limitons aussi le nombre de cartes, donc utiliser l'agent dans une carte non prévues, ou avec des textures non-prévues, peut donner un résultat aberrant.
 \\\\
-Pour ce projet il faut donc une partie réseau de neurones pour le traitement d'image et la prise de décision mais aussi gérer la connexion au jeu (récupérer les images et envoyer les commandes) sous contraintes de la fréquence de rafraîchissement du jeu.
+Pour ce projet il faut donc une partie réseau de neurones pour le traitement d'image et la prise de décision, nous comptons utiliser l'apprentissage par renforcement avec réseaux de neurones, mais aussi gérer la connexion au jeu (récupérer les images et envoyer les commandes) sous contraintes de la fréquence de rafraîchissement du jeu.
 
 \section{Revue de littérature}
 
@@ -166,7 +166,7 @@ Pour formaliser le fonctionnement LSTM, il faut d'abord décrire le fonction d'u
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{rnn.jpg}
+    \includegraphics[width=0.7\textwidth]{rnn.jpg}
     \caption{Architecture d'un RNN}
     \label{fig:rnn}
 \end{figure}
@@ -184,31 +184,13 @@ $$h_t = \phi(W_x x_t + U_h h_{t-1} + b_h)$$
 
 où $\phi$ est une fonction d’activation non linéaire, souvent $\tanh$ ou ReLU, $W_x$ et $U_h$ sont les matrices de poids appliquées respectivement à l’entrée et à l’état caché précédent, et $b_h$ est le biais associé. Cette formule montre que l’état caché à chaque instant est une combinaison des nouvelles informations $x_t$ et de la mémoire précédente $h_{t-1}$.
 
-La sortie du RNN, si elle est requise, est généralement calculée via :
-
-$$y_t = \psi(V h_t + c)$$
-
-où $V$ est la matrice de poids de sortie, $c$ le biais, et $\psi$ une fonction adaptée à la tâche (softmax pour classification, identité pour régression, etc.).
-
-Lors de l’entraînement, la rétropropagation à travers le temps (BPTT) permet de calculer les gradients des paramètres. On commence par calculer le gradient de la fonction de perte L par rapport à l’état caché :
-
-$$\delta h_t = \frac{\partial L}{\partial h_t} + U_h^T \delta h_{t+1}$$
-
-et on le propage à travers le temps en tenant compte de la dérivée de l’activation :
-
-$$\delta h_t \odot \phi’(W_x x_t + U_h h_{t-1} + b_h)$$
-
-Les gradients des poids et des biais sont ensuite obtenus en sommant les contributions de tous les instants :
-
-$$\frac{\partial L}{\partial W_x} = \sum_t \delta h_t \, x_t^T$$
-$$\frac{\partial L}{\partial U_h} = \sum_t \delta h_t \, h_{t-1}^T$$
-$$\frac{\partial L}{\partial b_h} = \sum_t \delta h_t$$
+\medskip
 
 Ainsi, un RNN maintient un état caché qui évolue récursivement pour encoder l’information de la séquence. Cependant, contrairement au LSTM, il n’a pas de mécanisme de portes pour contrôler ce flux d’information, ce qui peut provoquer des problèmes de gradient qui disparaît ou explose sur de longues séquences.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{lstm.png}
+    \includegraphics[width=0.8\textwidth]{lstm.png}
     \caption{Architecture d'un LSTM}
     \label{fig:lstm}
 \end{figure}
@@ -219,7 +201,7 @@ Le fonctionnement interne repose sur plusieurs portes qui contrôlent le flux d�
 $$f_t = \sigma(W_f x_t + U_f h_{t-1} + b_f)$$
 où $\sigma$ est la fonction sigmoïde, $W_f$ et $U_f$ sont les poids appliqués respectivement à l’entrée et à l’état caché, et $b_f$ est le biais associé. Cette porte produit des valeurs comprises entre $0$ et $1$, indiquant dans quelle proportion chaque composante de $C_{t-1}$ doit être conservée.
 
-La porte d’entrée $i_t$ décide quelles nouvelles informations vont être ajoutées à l’état de la cellule. Elle est calculée de manière similaire : $$i_t = \sigma(W_i x_t + U_i h_{t-1} + b_i)$$. En parallèle, le candidat de l’état de cellule $\tilde{C}t$ représente les nouvelles informations possibles à intégrer et est obtenu via une fonction tangente hyperbolique : 
+La porte d’entrée $i_t$ décide quelles nouvelles informations vont être ajoutées à l’état de la cellule. Elle est calculée de manière similaire : $$i_t = \sigma(W_i x_t + U_i h_{t-1} + b_i)$$ En parallèle, le candidat de l’état de cellule $\tilde{C}t$ représente les nouvelles informations possibles à intégrer et est obtenu via une fonction tangente hyperbolique : 
 $$\tilde{C}t = \tanh(W_c x_t + U_c h{t-1} + b_c)$$
 L’état de cellule $C_t$ est ensuite mis à jour en combinant l’information conservée via la porte d’oubli et les nouvelles informations modulées par la porte d’entrée : 
 $$C_t = f_t \odot C{t-1} + i_t \odot \tilde{C}_t$$
@@ -231,17 +213,7 @@ décide quelles informations de l’état de cellule vont être exposées à l�
 $$h_t = o_t \odot \tanh(C_t)$$
 permettant de moduler l’information avec la sortie de la cellule.
 
-Lors de l’entraînement, la rétropropagation à travers le temps (BPTT) permet de calculer les gradients des paramètres du LSTM. Pour ce faire, on commence par calculer le gradient de la fonction de perte $L$ par rapport à l’état caché
-$$\delta h_t = \frac{\partial L}{\partial h_t} + \delta h_{t+1}^{\text{recurrent}}$$
-puis on propage ces gradients à travers les portes et l’état de cellule. Le gradient de la porte de sortie est
-$$\delta o_t = \delta h_t \odot \tanh(C_t) \odot o_t \odot (1 - o_t)$$
-tandis que le gradient de l’état de cellule combine le gradient provenant de l’état caché et de la cellule suivante : 
-$$\delta C_t = \delta h_t \odot o_t \odot (1 - \tanh^2(C_t)) + \delta C_{t+1} \odot f_{t+1}$$
-Les gradients des autres portes et du candidat de l’état de cellule sont calculés de manière similaire, chacun modulé par sa fonction d’activation. Enfin, les gradients des paramètres (poids et biais) sont obtenus en sommant les contributions de tous les instants : par exemple, 
-$$\frac{\partial L}{\partial W_x} = \sum_t \delta_x \, x_t^T$$
-où $x$ peut être la porte d’entrée, d’oubli, de sortie ou le candidat, et $\delta_x$ le gradient associé à cette porte.
-
-En résumé, le LSTM utilise un mécanisme de portes pour contrôler précisément quelles informations mémoriser, mettre à jour ou oublier, et cette structure permet de propager efficacement les gradients sur de longues séquences, évitant ainsi les problèmes classiques des RNN.
+Ainsi, le LSTM utilise un mécanisme de portes pour contrôler précisément quelles informations mémoriser, mettre à jour ou oublier, et cette structure permet de propager efficacement les gradients sur de longues séquences, évitant ainsi les problèmes classiques des RNN.
 \\\\
 Le ConvLSTM remplace le produit matriciel dense (produit terme à terme) par un produit de convolution.
 
@@ -255,7 +227,7 @@ Les auteurs commencent par dresser un panorama complet des techniques de triche 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\textwidth]{GAN.png}
+    \includegraphics[width=0.7\textwidth]{GAN.png}
     \caption{Illustration du principe d'un GAN}
     \label{fig:gan}
 \end{figure}
@@ -276,7 +248,7 @@ On s’intéresse à cet article notamment pour la seconde partie de notre proje
 
 Le modèle MLMove utilise une architecture transformer simplifiée et optimisée pour la contrainte temps réel. Il prend en entrée l'état actuel de chaque joueur sous forme de tokens, qui sont d'abord transformés par un réseau de neurones à trois couches (MLP) en embeddings de dimension 256. Ces embeddings sont ensuite traités par un encodeur transformer à quatre couches d'attention. Le modèle prédit une distribution de probabilité sur 97 actions de mouvement discrètes, couvrant les directions, les vitesses et le saut. Une optimisation clé a été de ne fournir en entrée que l'état actuel du jeu, et non un historique, pour éviter le biais d'inertie où le modèle aurait tendance à répéter la dernière action. De plus, le modèle prédit les actions pour les trois prochains intervalles de temps (0, 125 et 250 ms) pour améliorer la cohérence temporelle.
 
-Pour former ce modèle, les auteurs ont constitué un jeu de données spécialisé, CSKnow, à partir de 1156 heures de logs de parties professionnelles. Après filtrage pour se concentrer sur des situations similaires au mode "Retakes", le jeu de données final contient 123 heures de jeu échantillonné à 16 Hz. Le modèle a été entraîné par apprentissage supervisé standard en minimisant une perte d'entropie croisée entre les prédictions et les commandes de mouvement inférées des logs. L'entraînement, réalisé sur un seul GPU, ne prend que 1,5 heure, ce qui le rend utilisable dans un pipeline de développement de jeu.
+Pour former ce modèle, les auteurs ont constitué un jeu de données à partir de 1156 heures de logs de parties professionnelles. Le modèle a été entraîné par apprentissage supervisé standard en minimisant une perte d'entropie croisée entre les prédictions et les commandes de mouvement inférées des logs. L'entraînement, réalisé sur un seul GPU, ne prend que 1,5 heure, ce qui le rend utilisable dans un pipeline de développement de jeu.
 
 Pour notre projet, cet article fournit une preuve de concept solide qu'un modèle léger de type transformer, entraîné par imitation, peut générer des déplacements stratégiques et humains dans un environnement FPS complexe. L'architecture de MLMove constitue une excellente base pour le module de déplacement de notre agent. 
 Par ailleurs, son approche modulaire, où le mouvement est appris séparément des autres actions comme la visée et le tir est directement transférable. On pourrait étendre ce paradigme en entraînant un modèle similaire sur des données de CS2, en enrichissant les sorties du modèle ou en créant des modules supplémentaires pour gérer les autres mécaniques (telles que la visée). L'article suggère d'ailleurs cette possibilité en indiquant que des actions comme le tir pourraient être ajoutées comme paramètres des tokens de sortie.
@@ -285,20 +257,20 @@ Par ailleurs, son approche modulaire, où le mouvement est appris séparément d
 
 Un Transformer est un modèle de deep learning conçu pour traiter des séquences de données en capturant leurs dépendances internes, sans recourir à une structure séquentielle explicite comme les réseaux récurrents (RNN, LSTM). Il repose entièrement sur le mécanisme d’attention, qui permet à chaque élément d’une séquence d’interagir directement avec tous les autres. L’idée fondamentale est qu’une séquence — qu’il s’agisse d’un texte, d’un signal audio ou d’une image linéarisée — contient des relations globales, et que l’on peut apprendre à pondérer dynamiquement l’importance de ces relations à travers une structure purement matricielle, différentiable et parallélisable.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.6\textwidth]{transformer.png}
-    \caption{Architecture d'un Transformer}
-    \label{fig:transformer}
-\end{figure}
-
 On commence par représenter l’entrée comme une séquence de vecteurs continus. Si la séquence initiale contient $T$ éléments, on la décrit par une matrice $X = (x_1, x_2, \dots, x_T)$ où chaque vecteur $x_i \in \mathbb{R}^d$ correspond à l’embedding d’un token. Comme le Transformer ne traite pas les éléments dans un ordre séquentiel implicite, il faut lui fournir une information sur la position de chaque élément. On ajoute donc un encodage positionnel $p_i \in \mathbb{R}^d$ à chaque vecteur, de sorte que l’entrée effective de la première couche soit $z_i = x_i + p_i$. En pratique, ces encodages peuvent être calculés de manière déterministe (avec des sinusoïdes de fréquences différentes) ou appris directement comme des paramètres.
 
 Le coeur de l’architecture repose sur le mécanisme de self-attention. Pour chaque position $i$, le modèle apprend à combiner les informations provenant de toutes les autres positions $j$ de la séquence. Concrètement, on commence par projeter chaque vecteur d’entrée $z_i$ dans trois espaces linéaires distincts à l’aide de matrices de poids apprises :
 $$q_i = W_Q z_i, \quad k_i = W_K z_i, \quad v_i = W_V z_i$$
 avec $W_Q, W_K, W_V \in \mathbb{R}^{d \times d_k}$. Ces projections correspondent respectivement aux queries, keys, et values : les requêtes servent à interroger le contexte, les clés décrivent les éléments consultables, et les valeurs contiennent l’information à agréger.
 
-Pour déterminer combien un élément $i$ doit “attendre” un autre élément $j$, on calcule un score d’attention à l’aide du produit scalaire entre la query de $i$ et la key de $j$ :
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.50\textwidth]{transformer.png}
+    \caption{Architecture d'un Transformer}
+    \label{fig:transformer}
+\end{figure}
+
+\noindent Pour déterminer combien un élément $i$ doit “attendre” un autre élément $j$, on calcule un score d’attention à l’aide du produit scalaire entre la query de $i$ et la key de $j$ :
 $$\text{score}(i, j) = \frac{q_i \cdot k_j^\top}{\sqrt{d_k}}$$
 Le facteur $\sqrt{d_k}$ stabilise la variance des gradients en empêchant les scores de croître avec la dimension. Ces scores sont ensuite normalisés avec un $softmax$, qui transforme la ligne de scores correspondant à la position $i$ en une distribution de probabilités :
 $$\alpha_{ij} = \frac{\exp(\text{score}(i, j))}{\sum_{j’=1}^T \exp(\text{score}(i, j’))}$$
@@ -358,11 +330,11 @@ Si il nous manque des données, nous envisageons d'utiliser une méthode similai
 
 Cette première sera à priori celle qui nous demandera le plus de temps puisque il faudra en plus de l'implémentation du modèle, de l'entraînement des des différents tests, réaliser un travail préalable sur les données pour les normaliser et les transformer (pré-traitement, choix de la résolution, couleur ou non, rognage nécessaire ?, choix de l'encodage des positions, etc).
 
-Ensuite, il faudra intégrer le contrôle de la souris pour permettre au modèle d'ajuster le viseur du personnage joué sur les ennemis. Ceci devrait être rendu possible notamment en python via l'utilisation du module \textbf{\texttt{PyAutoGUI}}.
-\\Échéancier : 13 octobre (on vise cette date en étant optimiste mais ce sera sûrement un peu plus tard)
+Ensuite, il faudra intégrer le contrôle de la souris pour permettre au modèle d'ajuster le viseur du personnage joué sur les ennemis. Pour les jeux FPS, le viseur est en permanence au centre de l'écran et ne prend en compte que les mouvements relatifs de la souris par rapport à ce centre, ce qui fait que la plupart des modules d'automatisation, comme {\texttt{PyAutoGUI}}, ne permettent pas de bouger la viseur (car le module 'téléporte' la souris), il faut donc utiliser un simulateur bas-niveau pour simuler le mouvement physique, dans notre cas ctypes de window.
+\\Échéancier : 13 octobre (lien drive avec vidéos \url{https://drive.google.com/drive/folders/1t1Aud5iPvyGSSFF8HmYalYegcLfbo77a?usp=sharing})
 \\\\
 \textbf{Étape 2 : Déplacements}\\
-Création d'un modèle capable de prendre une décision à partir des informations du traitement d'image pour permettre à l'agent autonome de se mouvoir dans le jeu. Nous allons d'abord utiliser le traitement d'image pour repérer les murs, portes, objets, ... afin d'avoir assez d'informations pour se mouvoir, cependant en fonction des résultats nous pouvons utiliser l'API Game State Integration (\url{https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools}). 
+Création d'un modèle de RL capable de prendre une décision à partir des informations du traitement d'image pour permettre à l'agent autonome de se mouvoir dans le jeu. Nous allons d'abord utiliser le traitement d'image pour repérer les murs, portes, objets, ... afin d'avoir assez d'informations pour se mouvoir, cependant en fonction des résultats nous pouvons utiliser l'API Game State Integration (\url{https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools}). 
 
 En effet, certaines informations telles que le nombre de balles restantes dans le chargeur qui sont des informations de HUD seront peut être plus simple à récupérer en interrogeant l'API du jeu que par de la vision par ordinateur.
 \\Échéancier : 3 novembre

@@ -1,0 +1,199 @@
+from flask import Flask, request
+import threading
+from gymnasium import Env, spaces
+from PIL import ImageGrab
+import numpy as np
+import time
+import pyautogui
+from stable_baselines3 import PPO
+import pygetwindow as gw
+import ctypes
+import math
+
+from aimbot import capture_loop
+
+start =False
+
+MOUSE_DIRECTIONS = [
+    (0, 0),     # 0 = pas de mouvement
+    (-200, 0),   # 1 = gauche
+    (200, 0),    # 2 = droite
+    (0, -50),   # 3 = haut
+    (0, 50),    # 4 = bas
+    (-30, -30), # 5 = diag gauche haut
+    (30, -30),  # 6 = diag droite haut
+    (-30, 30), # 5 = diag gauche bas
+    (30, 30),  # 6 = diag droite bas
+]
+
+PUL = ctypes.POINTER(ctypes.c_ulong)
+INPUT_MOUSE = 0
+MOUSEEVENTF_MOVE = 0x0001
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", ctypes.c_long),
+        ("dy", ctypes.c_long),
+        ("mouseData", ctypes.c_ulong),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", PUL)
+    ]
+
+class INPUT(ctypes.Structure):
+    _fields_ = [
+        ("type", ctypes.c_ulong),
+        ("mi", MOUSEINPUT)
+    ]
+
+SendInput = ctypes.windll.user32.SendInput
+
+def send_mouse_move(dx, dy):
+    mi = MOUSEINPUT(dx, dy, 0, MOUSEEVENTF_MOVE, 0, None)
+    inp = INPUT(INPUT_MOUSE, mi)
+    SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
+
+
+def move_mouse(dx,dy):
+    #pt = POINT()
+    #GetCursorPos(ctypes.byref(pt))
+
+
+    send_mouse_move(dx, dy)
+    
+    
+def is_cs2_focused():
+    win = gw.getActiveWindow()
+    return win and "Counter-Strike" in win.title
+
+pyautogui.FAILSAFE = False
+
+WIDTH,HEIGHT = 1920//4,1080//4
+
+app = Flask(__name__)
+
+shared_data = {"health": 101, "kills": -1}
+
+@app.route('/', methods=['POST'])
+def on_gsi():
+    try:
+        
+        data = request.get_json()
+        print(data)
+        shared_data["health"] = data['player']['state']['health']
+        shared_data["kills"] = data['player']['state']['round_kills']
+    except:
+        pass
+    return {}
+
+class GameEnv(Env):
+    def __init__(self):
+        super(GameEnv, self).__init__()
+
+        self.prev_health = 100
+        self.prev_kills = 0
+
+        self.observation_space = spaces.Box(
+            low=0, high=255, shape=(HEIGHT,WIDTH, 3), dtype=np.uint8
+        )
+        self.action_space = spaces.MultiDiscrete([5, 9])
+
+
+        self.last_obs=np.array([[[0,0,0] for i in range(WIDTH)] for _ in range(HEIGHT)])
+
+    def _get_image(self):
+        image = ImageGrab.grab()
+        image = image.resize((WIDTH,HEIGHT))
+        return np.array(image)
+
+    def reset(self, seed=None, options=None):
+        self.prev_health = shared_data["health"]
+        self.prev_kills = shared_data["kills"]
+        return self._get_image(), {}
+
+
+    def apply_action(self, action):
+        move, mouse = action
+        dx, dy = MOUSE_DIRECTIONS[mouse]
+        
+        if move == 0:  # gauche
+            pyautogui.keyDown('q')
+            time.sleep(0.1)
+            pyautogui.keyUp('q')
+    
+        elif move == 1:  # droite
+            pyautogui.keyDown('d')
+            time.sleep(0.1)
+            pyautogui.keyUp('d')
+    
+        elif move == 2:  # avancer
+            pyautogui.keyDown('z')
+            time.sleep(0.1)
+            pyautogui.keyUp('z')
+    
+        elif move == 3:  # reculer
+            pyautogui.keyDown('s')
+            time.sleep(0.1)
+            pyautogui.keyUp('s')
+    
+        elif move == 4:  # saut
+            pyautogui.press('space')
+        
+        move_mouse(dx, dy)
+
+
+    def step(self, action):
+        print(action)
+
+        if not is_cs2_focused():
+            return self.last_obs, -1, False, False, {"warning": "CS2 not focused"}
+    
+        self.apply_action(action)
+    
+
+        time.sleep(0.10)
+    
+        obs = self._get_image()
+    
+        reward = 0
+    
+        # Reward GSI
+        #reward += (shared_data["kills"] - self.prev_kills) * 10
+        #reward -= max(0, self.prev_health - shared_data["health"]) * 0.5
+    
+        # Anti blocage
+        diff = np.mean(np.abs(obs.astype(np.float32) - self.last_obs.astype(np.float32)))
+
+        reward +=math.log(1+diff)
+    
+        # Mémorisation états
+        self.prev_health = shared_data["health"]
+        self.prev_kills = shared_data["kills"]
+        self.last_obs = obs
+    
+        terminated = shared_data["health"] <= 0
+        truncated = False
+    
+        return obs, reward, terminated, truncated, {}
+
+
+def run_flask():
+    app.run(host="0.0.0.0", port=3000)
+
+if __name__ == "__main__":
+    threading.Thread(target=run_flask, daemon=True).start()
+    capture_thread = threading.Thread(target=capture_loop, daemon=True)
+    capture_thread.start()
+
+    while shared_data["health"] == 101 and shared_data["kills"] == -1 and not start:
+        print("En attente GSI...")
+        time.sleep(1)
+    start=True
+    env = GameEnv()
+    model = PPO("CnnPolicy", env, verbose=1, n_steps=256, batch_size=64)
+
+    try:
+        model.learn(total_timesteps=200000)
+        model.save("cs2_agent")
+    except KeyboardInterrupt:
+        print("Arrêt")

@@ -10,20 +10,61 @@ import pygetwindow as gw
 import ctypes
 import math
 
-from aimbot import capture_loop
+import  aimbot
+
+
+import pygame
+pygame.init()
+WINDOW_WIDTH, WINDOW_HEIGHT = 400, 300
+screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+pygame.display.set_caption("CS2 Bot - Entraînement")
+rewards_history = []
+
+def draw_rewards_curve(screen, rewards):
+    screen.fill((30, 30, 30))  # fond gris foncé
+
+    if len(rewards) < 2:
+        pygame.display.flip()
+        return
+
+    # Normaliser les rewards dans la hauteur de l’écran
+    max_reward = max(rewards[-200:]) if rewards else 1
+    min_reward = min(rewards[-200:]) if rewards else -1
+    range_reward = max_reward - min_reward if max_reward != min_reward else 1
+
+    # On prend les 200 derniers points pour éviter le lag
+    points = []
+    for i, r in enumerate(rewards[-200:]):
+        x = int(WINDOW_WIDTH * (i / 200))
+        y = int(WINDOW_HEIGHT - ((r - min_reward) / range_reward) * WINDOW_HEIGHT)
+        points.append((x, y))
+
+    # Tracer la courbe
+    pygame.draw.lines(screen, (0, 255, 0), False, points, 2)
+
+    # Ajouter texte infos
+    font = pygame.font.SysFont(None, 24)
+    text = font.render(f"Reward: {rewards[-1]:.2f}", True, (255, 255, 255))
+    screen.blit(text, (10, 10))
+
+    pygame.display.flip()
+
+
 
 start =False
+
+SENSI=1.5
 
 MOUSE_DIRECTIONS = [
     (0, 0),     # 0 = pas de mouvement
     (-200, 0),   # 1 = gauche
     (200, 0),    # 2 = droite
-    (0, -50),   # 3 = haut
-    (0, 50),    # 4 = bas
-    (-30, -30), # 5 = diag gauche haut
-    (30, -30),  # 6 = diag droite haut
-    (-30, 30), # 5 = diag gauche bas
-    (30, 30),  # 6 = diag droite bas
+    #(0, -50),   # 3 = haut
+    #(0, 50),    # 4 = bas
+    #(-30, -30), # 5 = diag gauche haut
+    #(30, -30),  # 6 = diag droite haut
+    #(-30, 30), # 5 = diag gauche bas
+    #(30, 30),  # 6 = diag droite bas
 ]
 
 PUL = ctypes.POINTER(ctypes.c_ulong)
@@ -68,18 +109,22 @@ def is_cs2_focused():
 
 pyautogui.FAILSAFE = False
 
-WIDTH,HEIGHT = 1920//4,1080//4
+WIDTH,HEIGHT = pyautogui.size()[0]//4,pyautogui.size()[1]//4
 
 app = Flask(__name__)
 
 shared_data = {"health": 101, "kills": -1}
+
+def stop_all_keys():
+    for key in ['w', 'a', 's', 'd']:
+        pyautogui.keyUp(key)
 
 @app.route('/', methods=['POST'])
 def on_gsi():
     try:
         
         data = request.get_json()
-        print(data)
+        #print(data)
         shared_data["health"] = data['player']['state']['health']
         shared_data["kills"] = data['player']['state']['round_kills']
     except:
@@ -96,8 +141,9 @@ class GameEnv(Env):
         self.observation_space = spaces.Box(
             low=0, high=255, shape=(HEIGHT,WIDTH, 3), dtype=np.uint8
         )
-        self.action_space = spaces.MultiDiscrete([5, 9])
+        self.action_space = spaces.MultiDiscrete([5, len(MOUSE_DIRECTIONS)])
 
+        self.time_since_last_kill=0
 
         self.last_obs=np.array([[[0,0,0] for i in range(WIDTH)] for _ in range(HEIGHT)])
 
@@ -117,7 +163,7 @@ class GameEnv(Env):
         dx, dy = MOUSE_DIRECTIONS[mouse]
         
         if move == 0:  # gauche
-            pyautogui.keyDown('q')
+            pyautogui.keyDown('a')
             time.sleep(0.1)
             pyautogui.keyUp('q')
     
@@ -127,7 +173,7 @@ class GameEnv(Env):
             pyautogui.keyUp('d')
     
         elif move == 2:  # avancer
-            pyautogui.keyDown('z')
+            pyautogui.keyDown('w')
             time.sleep(0.1)
             pyautogui.keyUp('z')
     
@@ -139,16 +185,34 @@ class GameEnv(Env):
         elif move == 4:  # saut
             pyautogui.press('space')
         
-        move_mouse(dx, dy)
+        move_mouse(int(SENSI*dx), int(SENSI*dy))
 
 
     def step(self, action):
-        print(action)
+        #print(action)
 
         if not is_cs2_focused():
             return self.last_obs, -1, False, False, {"warning": "CS2 not focused"}
+        print( aimbot.target_detected)
+        if aimbot.target_detected:
+            stop_all_keys()
+            reward = 0
+            obs = self._get_image()
+            draw_rewards_curve(screen, rewards_history)
+            time.sleep(0.05)
+            return obs, reward, False, False, {"blocked": True}
     
+        # Appliquer l’action seulement si aucun ennemi n’est détecté
         self.apply_action(action)
+    
+        # Juste après l’action, on vérifie à nouveau
+        if aimbot.target_detected:
+            stop_all_keys()
+            reward = 0
+            obs = self._get_image()
+            draw_rewards_curve(screen, rewards_history)
+            time.sleep(0.05)
+            return obs, reward, False, False, {"blocked": True"}
     
 
         time.sleep(0.10)
@@ -158,8 +222,16 @@ class GameEnv(Env):
         reward = 0
     
         # Reward GSI
-        #reward += (shared_data["kills"] - self.prev_kills) * 10
+        
+        self.time_since_last_kill+=1
+        
+        if shared_data["kills"] > self.prev_kills : 
+            
+            self.time_since_last_kill=0
+        reward += (shared_data["kills"] - self.prev_kills) *100
         #reward -= max(0, self.prev_health - shared_data["health"]) * 0.5
+        
+        reward -= self.time_since_last_kill/10
     
         # Anti blocage
         diff = np.mean(np.abs(obs.astype(np.float32) - self.last_obs.astype(np.float32)))
@@ -173,6 +245,15 @@ class GameEnv(Env):
     
         terminated = shared_data["health"] <= 0
         truncated = False
+        
+        rewards_history.append(reward)
+        
+        draw_rewards_curve(screen, rewards_history)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                exit()
+
     
         return obs, reward, terminated, truncated, {}
 
@@ -182,7 +263,7 @@ def run_flask():
 
 if __name__ == "__main__":
     threading.Thread(target=run_flask, daemon=True).start()
-    capture_thread = threading.Thread(target=capture_loop, daemon=True)
+    capture_thread = threading.Thread(target= aimbot.capture_loop, daemon=True)
     capture_thread.start()
 
     while shared_data["health"] == 101 and shared_data["kills"] == -1 and not start:

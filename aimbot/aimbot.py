@@ -136,17 +136,18 @@ def move_mouse_fps(x_target_px, y_target_px,sensi=SENSI,classe=0):
     # envoyer directement le delta relatif
     send_mouse_move(dx, dy)
 
-
+target_detected = False
 def capture_loop():
-
+    global target_detected
     while True:
         img = ImageGrab.grab()
 
-        results = model.predict(source=np.array(img), save=False, show=False)
+        results = model.predict(source=np.array(img), save=False, show=False, verbose=False)
         boxes=results[0].boxes
             
         if boxes:
-            print("Boxes detected:", len(boxes))
+            target_detected =True
+            print("Boxes detected:", len(boxes), "tqrget_detectd:", target_detected)
             data = boxes.data.cpu().numpy()  # conversion GPU → CPU, plus rapide à manipuler
             # data contient [x1, y1, x2, y2, conf, cls]
 
@@ -165,7 +166,7 @@ def capture_loop():
             x1, y1, x2, y2, conf, classe = best_box
             X = int((x2 + x1) // 2)
             Y = int((y2 + y1) // 2)
-            print(f"Moving to: ({X}, {Y})")
+            #print(f"Moving to: ({X}, {Y})")
             #pyautogui.moveTo(X, Y, duration=0.1)
             #SetCursorPos(X,Y)
             #move_mouse(X,Y,classe=classe)
@@ -176,7 +177,8 @@ def capture_loop():
             pyautogui.mouseUp()  
             #SetCursorPos(largeur//2,hauteur//2)
         else:
-            print("No objects detected.")
+            target_detected = False
+            #print("No objects detected.")
     
             
         time.sleep(INTERVAL)

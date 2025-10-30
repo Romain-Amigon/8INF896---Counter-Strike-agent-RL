@@ -147,7 +147,7 @@ def capture_loop():
             
         if boxes:
             target_detected =True
-            print("Boxes detected:", len(boxes), "tqrget_detectd:", target_detected)
+            #print("Boxes detected:", len(boxes), "tqrget_detectd:", target_detected)
             data = boxes.data.cpu().numpy()  # conversion GPU → CPU, plus rapide à manipuler
             # data contient [x1, y1, x2, y2, conf, cls]
 

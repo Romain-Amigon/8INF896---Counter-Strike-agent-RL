@@ -49,7 +49,7 @@ def draw_rewards_curve(screen, rewards):
 
     pygame.display.flip()
 
-
+START=time.time()
 
 start =False
 
@@ -146,6 +146,7 @@ class GameEnv(Env):
         self.time_since_last_kill=0
 
         self.last_obs=np.array([[[0,0,0] for i in range(WIDTH)] for _ in range(HEIGHT)])
+        self.START=START
 
     def _get_image(self):
         image = ImageGrab.grab()
@@ -190,15 +191,26 @@ class GameEnv(Env):
 
     def step(self, action):
         #print(action)
+        
+        if time.time()-self.START>1*60:
+            pyautogui.press("C")
+            time.sleep(0.1)
+            pyautogui.write('mp_restartgame 1')
+            time.sleep(0.1)
+            pyautogui.press("enter")
+            time.sleep(0.1)
+            pyautogui.press("esc")
+            self.START=time.time()
+            
 
         if not is_cs2_focused():
             return self.last_obs, -1, False, False, {"warning": "CS2 not focused"}
-        print( aimbot.target_detected)
+        #print( aimbot.target_detected)
         if aimbot.target_detected:
             stop_all_keys()
             reward = 0
             obs = self._get_image()
-            draw_rewards_curve(screen, rewards_history)
+            draw_rewards_curve(screen, rewards_history) 
             time.sleep(0.05)
             return obs, reward, False, False, {"blocked": True}
     
@@ -212,7 +224,7 @@ class GameEnv(Env):
             obs = self._get_image()
             draw_rewards_curve(screen, rewards_history)
             time.sleep(0.05)
-            return obs, reward, False, False, {"blocked": True"}
+            return obs, reward, False, False, {"blocked": True}
     
 
         time.sleep(0.10)
@@ -269,6 +281,8 @@ if __name__ == "__main__":
     while shared_data["health"] == 101 and shared_data["kills"] == -1 and not start:
         print("En attente GSI...")
         time.sleep(1)
+    
+        
     start=True
     env = GameEnv()
     model = PPO("CnnPolicy", env, verbose=1, n_steps=256, batch_size=64)

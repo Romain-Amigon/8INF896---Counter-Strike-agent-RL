@@ -116,7 +116,7 @@ app = Flask(__name__)
 shared_data = {"health": 101, "kills": -1}
 
 def stop_all_keys():
-    for key in ['w', 'a', 's', 'd']:
+    for key in ['z', 'q', 's', 'd']:
         pyautogui.keyUp(key)
 
 @app.route('/', methods=['POST'])
@@ -164,7 +164,7 @@ class GameEnv(Env):
         dx, dy = MOUSE_DIRECTIONS[mouse]
         
         if move == 0:  # gauche
-            pyautogui.keyDown('a')
+            pyautogui.keyDown('q')
             time.sleep(0.1)
             pyautogui.keyUp('q')
     
@@ -174,7 +174,7 @@ class GameEnv(Env):
             pyautogui.keyUp('d')
     
         elif move == 2:  # avancer
-            pyautogui.keyDown('w')
+            pyautogui.keyDown('z')
             time.sleep(0.1)
             pyautogui.keyUp('z')
     
@@ -193,9 +193,10 @@ class GameEnv(Env):
         #print(action)
         
         if time.time()-self.START>1*60:
-            pyautogui.press("C")
+            pyautogui.press("h")
             time.sleep(0.1)
-            pyautogui.write('mp_restartgame 1')
+            #pyautogui.write('mp_restartgame 1')
+            pyautogui.write('rs')
             time.sleep(0.1)
             pyautogui.press("enter")
             time.sleep(0.1)

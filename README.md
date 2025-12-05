@@ -17,7 +17,9 @@ De plus, complexité supplémentaire, loe bot doit être rapide, en "temps-réel
 
 
 Nous avons décidé de séparer le bot en deux parties :
+
     - aim-bot
+    
     - move-bot
 
 ## Aim-bot

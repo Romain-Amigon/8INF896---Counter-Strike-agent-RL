@@ -76,17 +76,17 @@ Modele 1 (simple) :
     - kill : gros bonus
     - mort : gros malus
     - perte de pv : malus
-    - bloquer dans un mur* : malus
+    - bloquer dans un mur\* : malus
 
 Modele 2  : 
     - kill : gros bonus
-    - bloquer dans un mur* : malus
+    - bloquer dans un mur\* : malus
     - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
     - cible détecté : bonus
 
 Modele 3 : 
     - kill : gros bonus
-    - bloquer dans un mur* : malus
+    - bloquer dans un mur\* : malus
     - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
     -  ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
     - cible détecté : bonus
@@ -94,19 +94,19 @@ Modele 3 :
 
 Modele 4 : 
     - kill : gros bonus
-    - bloquer dans un mur* : malus
+    - bloquer dans un mur\* : malus
     - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
     - ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
     - ajout d'un compteur pour le nombre de frame avec la meme action de mouvement :  malus = 1.8**time_same_move, pour empecher d'etre bloqué
     - ajout d'un compteur pour le nombre de frame avec la meme action de vision :  malus = 1.3**time_same_vis, pour empecher d'etre bloqué
     - cible détecté : bonus
     - frame variée : bonus
-    - aléatoire (entropie) *10
+    - aléatoire (entropie) \*10
 
 Modele 5 : 
 Modification dans l'entrée du système, maintenant en plus de l'image nous mettons en input une liste des 20 dernières actions de mouvements et 20 dernieres action de visée. 
     - kill : gros bonus
-    - bloquer dans un mur* : malus
+    - bloquer dans un mur\* : malus
     - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
     - ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
     - si le nombre d'occurence dans la liste de l'action mouvement faite est supérieure à 10 :  malus = 2**(5-hist_move.cout(move))
@@ -117,7 +117,7 @@ Modification dans l'entrée du système, maintenant en plus de l'image nous mett
 
 D'autres scoring ont été essayé mais ils donnaient des résultats similaires aux 5 modèles présentés.
 
-* Pour savoir si le bot etait bloqué on gardait en mémoire la frame précédente et on faisait la moyenne des différences
+\* Pour savoir si le bot etait bloqué on gardait en mémoire la frame précédente et on faisait la moyenne des différences
 absolues entre celle ci et la frame actuelle
 
 Résultats :

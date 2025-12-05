@@ -11,7 +11,9 @@ Pour rappel notre projet consiste à créer un bot capable de jouer au jeu Count
 
 Après discussion avec l'ensignant nous avons décidé de partir sur une approche d'apprentissage par renforcement
 afin d'explorer et de découvrir cette méthode que nous avons assez peu utilisé dans notre scolarité,
-même en sachant d'avance que ça ne marcherait pas dû à la complexité de l'environnement.
+même en sachant d'avance que ça ne marcherait pas dû à la complexité de l'environnement. 
+
+De plus, complexité supplémentaire, loe bot doit être rapide, en "temps-réel".
 
 
 Nous avons décidé de séparer le bot en deux parties :
@@ -117,10 +119,27 @@ D'autres scoring ont été essayé mais ils donnaient des résultats similaires 
 absolues entre celle ci et la frame actuelle
 
 Résultats :
-| modèle 1 | reste bloqué dans les murs |
-| modèle 2 | reste bloqué dans les murs  |
-| modèle 3 | fais toujours les mêmes actions, mais l'action de visée dans le sens opposé à son action de mouvement, ce qui lui permet faire des mouvements en spirales en permanence, ce qui évite d'être bloqué et change les frames en permanence (ce qui est demandé), mais tourne en rond dans le même espace. |
-| modèle 4 | principalement spirales, cependant 1/100 a peu près une action différentes |
-| modèle 5 | spirales |
+| Modèle | Résultat / Observation |
+| :--- | :--- |
+| **Modèle 1** | Reste bloqué dans les murs. |
+| **Modèle 2** | Reste bloqué dans les murs. |
+| **Modèle 3** | Fait toujours les mêmes actions, mais avec la visée opposée au mouvement. Cela crée des mouvements en spirale permanents, évitant le blocage et maximisant le bonus de "frame variée", mais le bot tourne en rond. |
+| **Modèle 4** | Principalement des spirales, avec une action différente environ 1 fois sur 100. |
+| **Modèle 5** | Spirales. |
+
+Au final, nous avons remarqué que les meilleurs résultats (plus de kill) étaient obtenu au début de l'entrainement
+avec un modele semi-aléatoire
+
+Idées d'améliorations :
+
+Déjà la map est similaire en tout ses points (mêmes couleurs, mêmes batiments et murs, ...) il est difficile pour l'IA de savoir ou elle se trouve
+et de différencier les endroits, une possibilité pour résoudre ce produit est d'utiliser une carte 3D (préfaite ou faite en temps réels comme Depth Anything).
+
+Commencer avec des poids déjà préfaits obtenu avec du  Behavioural Cloning (voir partie suivante)
+
+enregistrer les images,des features ou un hash, afin de savoir si on a déjà visité cet endroit et imposer un malus si c'est le cas.
+
 
 ### Cloning Behaviour
+
+https://arxiv.org/pdf/2104.04258

@@ -97,9 +97,10 @@ Modele 4 :
     - ajout d'un compteur pour le nombre de frame avec la meme action de vision :  malus = 1.3**time_same_vis, pour empecher d'etre bloqué
     - cible détecté : bonus
     - frame variée : bonus
+    - aléatoire (entropie) *10
 
 Modele 5 : 
-    Modification dans l'entrée du système, maintenant en plus de l'image nous mettons en input une liste des 20 dernières actions de mouvements et 20 dernieres action de visée. 
+Modification dans l'entrée du système, maintenant en plus de l'image nous mettons en input une liste des 20 dernières actions de mouvements et 20 dernieres action de visée. 
     - kill : gros bonus
     - bloquer dans un mur* : malus
     - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
@@ -109,5 +110,17 @@ Modele 5 :
     - cible détecté : bonus
     - frame variée : bonus
 
+
+D'autres scoring ont été essayé mais ils donnaient des résultats similaires aux 5 modèles présentés.
+
 * Pour savoir si le bot etait bloqué on gardait en mémoire la frame précédente et on faisait la moyenne des différences
 absolues entre celle ci et la frame actuelle
+
+Résultats :
+| modèle 1 | reste bloqué dans les murs 
+| modèle 2 | reste bloqué dans les murs  
+| modèle 3 | fais toujours les mêmes actions, mais l'action de visée dans le sens opposé à son action de mouvement, ce qui lui permet faire des mouvements en spirales en permanence, ce qui évite d'être bloqué et change les frames en permanence (ce qui est demandé), mais tourne en rond dans le même espace
+| modèle 4 | principalement spirales, cependant 1/100 a peu près une action différentes
+| modèle 5 | spirales
+
+### Cloning Behaviour

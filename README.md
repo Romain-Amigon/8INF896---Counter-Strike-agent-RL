@@ -117,10 +117,10 @@ D'autres scoring ont été essayé mais ils donnaient des résultats similaires 
 absolues entre celle ci et la frame actuelle
 
 Résultats :
-| modèle 1 | reste bloqué dans les murs 
-| modèle 2 | reste bloqué dans les murs  
-| modèle 3 | fais toujours les mêmes actions, mais l'action de visée dans le sens opposé à son action de mouvement, ce qui lui permet faire des mouvements en spirales en permanence, ce qui évite d'être bloqué et change les frames en permanence (ce qui est demandé), mais tourne en rond dans le même espace
-| modèle 4 | principalement spirales, cependant 1/100 a peu près une action différentes
-| modèle 5 | spirales
+| modèle 1 | reste bloqué dans les murs |
+| modèle 2 | reste bloqué dans les murs  |
+| modèle 3 | fais toujours les mêmes actions, mais l'action de visée dans le sens opposé à son action de mouvement, ce qui lui permet faire des mouvements en spirales en permanence, ce qui évite d'être bloqué et change les frames en permanence (ce qui est demandé), mais tourne en rond dans le même espace. |
+| modèle 4 | principalement spirales, cependant 1/100 a peu près une action différentes |
+| modèle 5 | spirales |
 
 ### Cloning Behaviour

@@ -11,8 +11,8 @@ import ctypes
 import math
 
 import  aimbot
-
-
+from stable_baselines3 import PPO # Or other algorithms like A2C, SAC, etc.
+from stable_baselines3.ppo import MultiInputPolicy
 import pygame
 pygame.init()
 WINDOW_WIDTH, WINDOW_HEIGHT = 400, 300
@@ -53,7 +53,7 @@ START=time.time()
 
 start =False
 
-SENSI=1.5
+SENSI=3
 
 MOUSE_DIRECTIONS = [
     (0, 0),     # 0 = pas de mouvement
@@ -137,62 +137,103 @@ class GameEnv(Env):
 
         self.prev_health = 100
         self.prev_kills = 0
-
-        self.observation_space = spaces.Box(
+        self.history_len = 20   
+        num_mouse_directions = len(MOUSE_DIRECTIONS)
+        image_space = spaces.Box(
             low=0, high=255, shape=(HEIGHT,WIDTH, 3), dtype=np.uint8
         )
+        history_space = spaces.Box(
+            low=0, high=max(5, num_mouse_directions - 1), 
+            shape=(self.history_len * 2,), dtype=np.float32 
+            # Using float32 for consistency with PPO
+        )
+        self.observation_space = spaces.Dict({
+            "image": image_space,
+            "action_history": history_space,
+        })
         self.action_space = spaces.MultiDiscrete([5, len(MOUSE_DIRECTIONS)])
 
         self.time_since_last_kill=0
 
         self.last_obs=np.array([[[0,0,0] for i in range(WIDTH)] for _ in range(HEIGHT)])
         self.START=START
+        self.premove="q"
+        self.time_blocked=0
+        self.time_same_move=0
+        self.pre_vision=0
+        self.time_same_vis=0
+        self.last_move=[-1 for i in range(self.history_len)]
+        self.last_vision=[-1 for i in range(self.history_len)]
 
     def _get_image(self):
         image = ImageGrab.grab()
         image = image.resize((WIDTH,HEIGHT))
         return np.array(image)
 
+    def _get_action_history_obs(self):
+        """Concatenates move and mouse history into a flat numpy array."""
+        # Concatenate the two lists and convert to a numpy array of floats
+        history =self.last_move + self.last_vision
+        return np.array(history, dtype=np.float32)
+    
+    def _get_obs(self):
+        """Returns the full observation dictionary."""
+        image_obs = self._get_image()
+        history_obs = self._get_action_history_obs()
+        
+        return {
+            "image": image_obs,
+            "action_history": history_obs,
+        }
+
     def reset(self, seed=None, options=None):
         self.prev_health = shared_data["health"]
         self.prev_kills = shared_data["kills"]
-        return self._get_image(), {}
+        obs = self._get_obs()
+        return self._get_obs(), {}
 
 
     def apply_action(self, action):
         move, mouse = action
         dx, dy = MOUSE_DIRECTIONS[mouse]
-        
+        pyautogui.keyUp(self.premove)
         if move == 0:  # gauche
-            pyautogui.keyDown('a')
-            time.sleep(0.1)
-            pyautogui.keyUp('q')
+            self.premove="a"
+
     
         elif move == 1:  # droite
-            pyautogui.keyDown('d')
-            time.sleep(0.1)
-            pyautogui.keyUp('d')
+            self.premove="d"
+
+
     
         elif move == 2:  # avancer
-            pyautogui.keyDown('w')
-            time.sleep(0.1)
-            pyautogui.keyUp('z')
+            self.premove="w"
+
+
     
         elif move == 3:  # reculer
-            pyautogui.keyDown('s')
-            time.sleep(0.1)
-            pyautogui.keyUp('s')
+            self.premove="s"
+            
     
         elif move == 4:  # saut
-            pyautogui.press('space')
+            self.premove="space"
+            
+        pyautogui.keyDown(self.premove)
         
+        for i in range(len(self.last_move)-1):
+            self.last_move[i]=self.last_move[i+1]
+        self.last_move[-1]=move
+
+        for i in range(len(self.last_vision)-1):
+            self.last_vision[i]=self.last_vision[i+1]
+        self.last_vision[-1]=mouse       
         move_mouse(int(SENSI*dx), int(SENSI*dy))
 
 
     def step(self, action):
         #print(action)
-        
-        if time.time()-self.START>1*60:
+        truncated = False
+        if time.time()-self.START>58*60:
             pyautogui.press("C")
             time.sleep(0.1)
             pyautogui.write('mp_restartgame 1')
@@ -201,6 +242,7 @@ class GameEnv(Env):
             time.sleep(0.1)
             pyautogui.press("esc")
             self.START=time.time()
+            truncated = True
             
 
         if not is_cs2_focused():
@@ -209,11 +251,24 @@ class GameEnv(Env):
         if aimbot.target_detected:
             stop_all_keys()
             reward = 0
-            obs = self._get_image()
+            obs = self._get_obs()
             draw_rewards_curve(screen, rewards_history) 
             time.sleep(0.05)
             return obs, reward, False, False, {"blocked": True}
     
+    
+    
+        move, mouse = action
+        if move==self.premove:
+            self.time_same_move+=1
+        else:
+            self.time_same_move=0 
+        
+        if mouse== self.pre_vision:
+            self.time_same_vis+=1
+        else:
+            self.time_same_vis=0 
+            self.pre_vision=mouse
         # Appliquer l’action seulement si aucun ennemi n’est détecté
         self.apply_action(action)
     
@@ -221,18 +276,28 @@ class GameEnv(Env):
         if aimbot.target_detected:
             stop_all_keys()
             reward = 0
-            obs = self._get_image()
+            obs = self._get_obs()
             draw_rewards_curve(screen, rewards_history)
             time.sleep(0.05)
             return obs, reward, False, False, {"blocked": True}
     
 
-        time.sleep(0.10)
+        time.sleep(0.01)
     
-        obs = self._get_image()
+        obs = self._get_obs() # NEW structured observation
+        image_obs = obs["image"]
+        
+        hist_move = self.last_move
+        hist_vision = self.last_vision
     
+        
         reward = 0
-    
+        
+        if hist_move.count(move)>10:
+            reward-=20
+        if hist_vision.count(mouse)>10:
+            reward-= 20
+
         # Reward GSI
         
         self.time_since_last_kill+=1
@@ -243,20 +308,32 @@ class GameEnv(Env):
         reward += (shared_data["kills"] - self.prev_kills) *100
         #reward -= max(0, self.prev_health - shared_data["health"]) * 0.5
         
-        reward -= self.time_since_last_kill/10
-    
-        # Anti blocage
-        diff = np.mean(np.abs(obs.astype(np.float32) - self.last_obs.astype(np.float32)))
 
-        reward +=math.log(1+diff)
+        # Anti blocage
+        diff = np.mean(np.abs(image_obs.astype(np.float32) - self.last_obs.astype(np.float32)))
+
+        if diff<2.2 : 
+            self.time_blocked+=1
+            reward -=self.time_blocked*2
+        else :
+            self.time_blocked=0
     
         # Mémorisation états
         self.prev_health = shared_data["health"]
         self.prev_kills = shared_data["kills"]
-        self.last_obs = obs
-    
-        terminated = shared_data["health"] <= 0
-        truncated = False
+        self.last_obs = image_obs
+        
+        if aimbot.target_detected:
+
+            reward += 2.0  # stable = bon
+
+        else:
+            # Quand aucune cible n'est détectée, récompense l’exploration visuelle
+            reward += math.log(1 + diff)
+
+            
+        terminated = False
+        
         
         rewards_history.append(reward)
         
@@ -285,10 +362,10 @@ if __name__ == "__main__":
         
     start=True
     env = GameEnv()
-    model = PPO("CnnPolicy", env, verbose=1, n_steps=256, batch_size=64)
+    model = PPO(MultiInputPolicy, env, verbose=1, n_steps=256, batch_size=64,ent_coef=0.1)
 
     try:
-        model.learn(total_timesteps=200000)
+        model.learn(total_timesteps=300000)
         model.save("cs2_agent")
     except KeyboardInterrupt:
         print("Arrêt")

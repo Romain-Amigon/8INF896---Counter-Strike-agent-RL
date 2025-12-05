@@ -151,18 +151,14 @@ def capture_loop():
             data = boxes.data.cpu().numpy()  # conversion GPU → CPU, plus rapide à manipuler
             # data contient [x1, y1, x2, y2, conf, cls]
 
-            # --- 1️⃣ Filtrer les classes prioritaires (2 et 4)
             priority_mask = np.isin(data[:, 5], [2, 4])
             priority_boxes = data[priority_mask]
 
             if len(priority_boxes) > 0:
-                # --- 2️⃣ Prendre la boîte avec la plus grande confiance
                 best_box = priority_boxes[np.argmax(priority_boxes[:, 4])]
             else:
-                # --- 3️⃣ Sinon, prendre la boîte la plus confiante parmi toutes
                 best_box = data[np.argmax(data[:, 4])]
 
-            # --- 4️⃣ Extraire les coordonnées
             x1, y1, x2, y2, conf, classe = best_box
             X = int((x2 + x1) // 2)
             Y = int((y2 + y1) // 2)

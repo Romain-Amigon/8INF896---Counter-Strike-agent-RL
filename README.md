@@ -113,9 +113,9 @@ Modèle 5
 - ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
 - ajout d'un compteur pour les frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
 - si l'action de mouvement apparaît plus de 10 fois dans l'historique :  
-  `malus = 2 ** (5 - hist_move.count(move))`  
+  `malus = 2 ** ( hist_move.count(move)-5)`  
 - si l'action de vision apparaît plus de 10 fois dans l'historique :  
-  `malus = 2 ** (5 - hist_vision.count(mouse))`  
+  `malus = 2 ** ( hist_vision.count(mouse)-5)`  
 - cible détectée : bonus  
 - frame variée : bonus  
 
@@ -148,5 +148,8 @@ enregistrer les images,des features ou un hash, afin de savoir si on a déjà vi
 
 
 ### Cloning Behaviour
+
+Nous avons aussi essayé une autre méthode, le cloning behaviour, c'est-à-dire qu'on entraine un modèle de réseau de neurones à partir d'un dataset obtenu
+des actions d'un humain.
 
 https://arxiv.org/pdf/2104.04258

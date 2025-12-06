@@ -1,0 +1,72 @@
+cs2_agent
+
+
+
+
+cs_agent2
+        reward = 0
+    
+        # Reward GSI
+        
+        self.time_since_last_kill+=1
+        
+        if shared_data["kills"] > self.prev_kills : 
+            
+            self.time_since_last_kill=0
+        reward += (shared_data["kills"] - self.prev_kills) *100
+        #reward -= max(0, self.prev_health - shared_data["health"]) * 0.5
+        
+        reward -= self.time_since_last_kill/10
+    
+        # Anti blocage
+        diff = np.mean(np.abs(obs.astype(np.float32) - self.last_obs.astype(np.float32)))
+
+        reward +=math.log(1+diff)
+    
+        # Mémorisation états
+        self.prev_health = shared_data["health"]
+        self.prev_kills = shared_data["kills"]
+        self.last_obs = obs
+        
+        if aimbot.target_detected:
+            # Quand une cible est visible, récompense la stabilité
+            if diff < 2.0:
+                reward += 1.0  # stable = bon
+            else:
+                reward -= 0.5  # bouge trop pendant la visée
+        else:
+            # Quand aucune cible n'est détectée, récompense l’exploration visuelle
+            reward += math.log(1 + diff)
+
+
+
+CS_qgent3
+
+        if shared_data["kills"] > self.prev_kills : 
+            
+            self.time_since_last_kill=0
+        reward += (shared_data["kills"] - self.prev_kills) *100
+        #reward -= max(0, self.prev_health - shared_data["health"]) * 0.5
+        
+
+        # Anti blocage
+        diff = np.mean(np.abs(obs.astype(np.float32) - self.last_obs.astype(np.float32)))
+
+        if diff<2 : 
+            self.time_blocked+=1
+            reward -=self.time_blocked
+        else :
+            self.time_blocked=0
+    
+        # Mémorisation états
+        self.prev_health = shared_data["health"]
+        self.prev_kills = shared_data["kills"]
+        self.last_obs = obs
+        
+        if aimbot.target_detected:
+
+            reward += 2.0  # stable = bon
+
+        else:
+            # Quand aucune cible n'est détectée, récompense l’exploration visuelle
+            reward += math.log(1 + diff)

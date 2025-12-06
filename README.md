@@ -72,47 +72,52 @@ Nous avons fait les choix suivants :
 
 Nous avons entrainé plusieurs modèles pour tester :
 
-Modele 1 (simple) : 
-    - kill : gros bonus
-    - mort : gros malus
-    - perte de pv : malus
-    - bloquer dans un mur\* : malus
 
-Modele 2  : 
-    - kill : gros bonus
-    - bloquer dans un mur\* : malus
-    - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
-    - cible détecté : bonus
 
-Modele 3 : 
-    - kill : gros bonus
-    - bloquer dans un mur\* : malus
-    - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
-    -  ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
-    - cible détecté : bonus
-    - frame variée : bonus
+Modèle 1 (simple)
+- kill : gros bonus  
+- mort : gros malus  
+- perte de PV : malus  
+- bloquer dans un mur\* : malus  
 
-Modele 4 : 
-    - kill : gros bonus
-    - bloquer dans un mur\* : malus
-    - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
-    - ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
-    - ajout d'un compteur pour le nombre de frame avec la meme action de mouvement :  malus = 1.8**time_same_move, pour empecher d'etre bloqué
-    - ajout d'un compteur pour le nombre de frame avec la meme action de vision :  malus = 1.3**time_same_vis, pour empecher d'etre bloqué
-    - cible détecté : bonus
-    - frame variée : bonus
-    - aléatoire (entropie) \*10
+Modèle 2
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- cible détectée : bonus  
 
-Modele 5 : 
-Modification dans l'entrée du système, maintenant en plus de l'image nous mettons en input une liste des 20 dernières actions de mouvements et 20 dernieres action de visée. 
-    - kill : gros bonus
-    - bloquer dans un mur\* : malus
-    - ajout d'un compteur depuis le dernier kill :  malus = time_since_last_kill/10, pour favoriser l'action
-    - ajout d'un compteur pour le nombre de frame bloqué contre un mur :  malus = 2**time_since_bloqued, pour favoriser le mouvement
-    - si le nombre d'occurence dans la liste de l'action mouvement faite est supérieure à 10 :  malus = 2**(5-hist_move.cout(move))
-    - si le nombre d'occurence dans la lsite de l'action vision faite est supérieure à 10 :  malus = 2**(5-hist_vision.cout(mouse))
-    - cible détecté : bonus
-    - frame variée : bonus
+Modèle 3
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- ajout d'un compteur pour le nombre de frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
+- cible détectée : bonus  
+- frame variée : bonus  
+
+Modèle 4
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- ajout d'un compteur pour le nombre de frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
+- ajout d'un compteur pour le nombre de frames avec la même action de mouvement : `malus = 1.8 ** time_same_move`  
+- ajout d'un compteur pour le nombre de frames avec la même action de vision : `malus = 1.3 ** time_same_vis`  
+- cible détectée : bonus  
+- frame variée : bonus  
+- aléatoire (entropie) × 10  
+
+Modèle 5
+> Modification de l'entrée : image + liste des 20 dernières actions de mouvement et de visée.
+
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- ajout d'un compteur pour les frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
+- si l'action de mouvement apparaît plus de 10 fois dans l'historique :  
+  `malus = 2 ** (5 - hist_move.count(move))`  
+- si l'action de vision apparaît plus de 10 fois dans l'historique :  
+  `malus = 2 ** (5 - hist_vision.count(mouse))`  
+- cible détectée : bonus  
+- frame variée : bonus  
 
 
 D'autres scoring ont été essayé mais ils donnaient des résultats similaires aux 5 modèles présentés.

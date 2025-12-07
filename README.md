@@ -150,6 +150,14 @@ enregistrer les images,des features ou un hash, afin de savoir si on a déjà vi
 ### Cloning Behaviour
 
 Nous avons aussi essayé une autre méthode, le cloning behaviour, c'est-à-dire qu'on entraine un modèle de réseau de neurones à partir d'un dataset obtenu
-des actions d'un humain.
+des actions d'un humain. Dans notre état de l'art nous avons trouvé cet article https://arxiv.org/pdf/2104.04258 ,en utilisant le dataset utilisé 
+(uniquement partie sur Dust2)  nous avons pu entrainer des réseaux de neurones.
 
-https://arxiv.org/pdf/2104.04258
+Modèle 1 : 
+  réseaux classiques couches de convolution -> MLP ->sortie label des classes, pour tester
+  Résultat: tourne en rond
+
+
+Modèle 2 : 
+  utilisation de LSTM, étant donné que le défi est de savoir quel mouvement faire en fonction de la position sur la map, utiliser des LSTM semble être une bonne idée pour utiliser la mémoire des cellules afin de se rappeler de la map, mais ça n'a pas marché
+  Résultat : tourne en rond

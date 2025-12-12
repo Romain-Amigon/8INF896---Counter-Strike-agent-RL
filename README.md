@@ -121,6 +121,20 @@ Modèle 5
 - cible détectée : bonus  
 - frame variée : bonus  
 
+Modèle 5.5
+> Modification de la décision de test : maintenant décision stochastique et non déterministe.
+
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- ajout d'un compteur pour les frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
+- si l'action de mouvement apparaît plus de 13 fois dans l'historique :  
+  `malus = hist_move.count(move)*1.5`  
+- si l'action de vision apparaît plus de 10 fois dans l'historique :  
+  `malus = hist_vision.count(mouse)*1.5`  
+- cible détectée : bonus  
+- frame variée : bonus  
+
 
 D'autres scoring ont été essayé mais ils donnaient des résultats similaires aux 5 modèles présentés.
 
@@ -134,10 +148,13 @@ Résultats :
 | **Modèle 2** | Reste bloqué dans les murs. |
 | **Modèle 3** | Fait toujours les mêmes actions, mais avec la visée opposée au mouvement. Cela crée des mouvements en spirale permanents, évitant le blocage et maximisant le bonus de "frame variée", mais le bot tourne en rond. |
 | **Modèle 4** | Principalement des spirales, avec une action différente environ 1 fois sur 100. |
-| **Modèle 5** | Spirales. |
+| **Modèle 5** | ne fait que sauter, regard fixe |
+| **Modèle 5.5** | bouge beaucoup de façon presque équiprobable !!  |
 
 Au final, nous avons remarqué que les meilleurs résultats (plus de kill) étaient obtenu au début de l'entrainement
-avec un modele semi-aléatoire
+avec un modele semi-aléatoire ou avec une décisions stochastique, c'est-à-dire que nous ne prenons pas l'action avec la plus grande probabilité, on laisse le droit à toutes les actions, tirées aléatoirements selon leurs probabilités,
+le but est donc de générer une loi aléatoire centrée en la meilleure action en fonction de l'observation.
+Le fait que le modèle 5.5 fait de nombreuses actions différentes pour des observations semblables montrent ques les actions sont presques équiprobables
 
 Idées d'améliorations :
 

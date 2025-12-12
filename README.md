@@ -164,7 +164,7 @@ et de différencier les endroits, une possibilité pour résoudre ce produit est
 Commencer avec des poids déjà préfaits obtenu avec du  Behavioural Cloning (voir partie suivante)
 
 enregistrer les images,des features ou un hash, afin de savoir si on a déjà visité cet endroit et imposer un malus si c'est le cas.
-
+![alt text]({526C8671-7C05-40D4-8D06-186B27C733DE}.png)
 
 ### Cloning Behaviour
 

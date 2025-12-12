@@ -27,6 +27,8 @@ val_dl = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False)
 
 print(f"Data split: {len(train_ds)} train, {len(val_ds)} validation")
 
+print(f"Using device: {DEVICE}")
+
 # 2. Modèle
 model = DMTransformer().to(DEVICE)
 opt = torch.optim.Adam(model.parameters(), lr=LR)

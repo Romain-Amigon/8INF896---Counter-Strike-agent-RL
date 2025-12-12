@@ -1,4 +1,5 @@
 # dm_dataset.py
+# author : Cédric GAUTHERET
 
 # dataset : CSKnows
 
@@ -13,14 +14,14 @@ class DeathmatchDataset(Dataset):
     def __init__(self, path, player="CT 0"):
         self.path = path
         self.player = player
-        # On ouvre juste pour lire la taille, puis on ferme
+        # on ouvre juste pour lire la taille, puis on ferme
         with h5py.File(path, "r") as f:
             self.N = len(f["data"]["game tick number"])
         self.h5 = None
         self.data = None
 
     def __len__(self):
-        # On a besoin de t et t+1, donc N-1 transitions
+        # on a besoin de t et t+1, donc N-1 transitions
         return self.N - 1
 
     def __getitem__(self, idx):
@@ -28,11 +29,11 @@ class DeathmatchDataset(Dataset):
             self.h5 = h5py.File(self.path, "r")
             self.data = self.h5["data"]
 
-        # Extraction des features au temps t et t+1
+        # extraction des features au temps t et t+1
         f0 = extract_dm_features(self.data, idx, self.player)
         f1 = extract_dm_features(self.data, idx+1, self.player)
 
-        # Reconstruction de l'action (la cible)
+        # reconstruction de l'action (la cible)
         action = reconstruct_action(f0[:3], f1[:3])
 
         return {

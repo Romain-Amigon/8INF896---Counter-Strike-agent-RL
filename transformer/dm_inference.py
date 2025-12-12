@@ -1,3 +1,6 @@
+# dm_inference.py
+# author : Cédric GAUTHERET
+
 import cv2
 import numpy as np
 from mss import mss
@@ -6,27 +9,25 @@ import time
 import pyautogui
 from dm_model import DMTransformer
 
-# === CONFIG ===
 MINIMAP = {"left": 1700, "top": 100, "width": 220, "height": 220}
 FULL_MAP_PNG = "de_dust2_radar.png"
 PLAYER_ICON = "player_icon.png"
 
 pyautogui.FAILSAFE = False
 
-# Charger modèle
+# charger modèle
 model = DMTransformer()
 model.load_state_dict(torch.load("dm_model.pt", weights_only=True))
 model.eval()
 
-# Load static full map
+# charger la carte
 full_map = cv2.imread(FULL_MAP_PNG, cv2.IMREAD_COLOR)
 full_h, full_w = full_map.shape[:2]
 
-# Charger template joueur
+# charger template joueur
 template = cv2.imread(PLAYER_ICON, cv2.IMREAD_UNCHANGED)
 th, tw = template.shape[:2]
 
-# Échelle de conversion map pix → coordonnées monde
 WORLD_SCALE = 1.0
 
 def get_minimap(sct):

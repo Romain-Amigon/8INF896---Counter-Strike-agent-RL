@@ -12,7 +12,7 @@ dl = DataLoader(ds, batch_size=512, shuffle=True)
 model = DMTransformer()
 opt = torch.optim.Adam(model.parameters(), lr=1e-4)
 
-for epoch in range(20):
+for epoch in range(200):
     total = 0
     for batch in dl:
         x = batch["tokens"]

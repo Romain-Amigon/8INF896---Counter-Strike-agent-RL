@@ -120,6 +120,21 @@ Modèle 5
 - frame variée : bonus  
 
 
+Modèle 5.5
+> Modification pour la phase de test : **avant deterministe maintenant stochastique** ( on remarque que malgre que stochastique les actions sont variées, donc des probas proches)
+
+- kill : gros bonus  
+- bloquer dans un mur\* : malus  
+- ajout d'un compteur depuis le dernier kill : `malus = time_since_last_kill / 10`  
+- ajout d'un compteur pour les frames bloqué contre un mur : `malus = 2 ** time_since_bloqued`  
+- si l'action de mouvement apparaît plus de 10 fois dans l'historique :  
+  `malus = hist_move.count(move)*1.5`  
+- si l'action de vision apparaît plus de 10 fois dans l'historique :  
+  `malus = hist_move.count(move)*1.5`  
+- cible détectée : bonus  
+- frame variée : bonus  
+
+
 D'autres scoring ont été essayé mais ils donnaient des résultats similaires aux 5 modèles présentés.
 
 \* Pour savoir si le bot etait bloqué on gardait en mémoire la frame précédente et on faisait la moyenne des différences
@@ -132,7 +147,8 @@ Résultats :
 | **Modèle 2** | Reste bloqué dans les murs. |
 | **Modèle 3** | Fait toujours les mêmes actions, mais avec la visée opposée au mouvement. Cela crée des mouvements en spirale permanents, évitant le blocage et maximisant le bonus de "frame variée", mais le bot tourne en rond. |
 | **Modèle 4** | Principalement des spirales, avec une action différente environ 1 fois sur 100. |
-| **Modèle 5** | Spirales. |
+| **Modèle 5** | ne fait que sauter sur place. |
+| **Modèle 5.5** | dans la globalité avance vers les bon endroits mais avec beaucoup de mouvements parasites |
 
 Au final, nous avons remarqué que les meilleurs résultats (plus de kill) étaient obtenu au début de l'entrainement
 avec un modele semi-aléatoire

@@ -233,6 +233,7 @@ class GameEnv(Env):
     def step(self, action):
         #print(action)
         truncated = False
+        obs = self._get_obs() # NEW structured observation
         if time.time()-self.START>58*60:
             pyautogui.press("C")
             time.sleep(0.1)
@@ -246,7 +247,7 @@ class GameEnv(Env):
             
 
         if not is_cs2_focused():
-            return self.last_obs, -1, False, False, {"warning": "CS2 not focused"}
+            return obs, -1, False, False, {"warning": "CS2 not focused"}
         #print( aimbot.target_detected)
         if aimbot.target_detected:
             stop_all_keys()
@@ -284,7 +285,7 @@ class GameEnv(Env):
 
         time.sleep(0.01)
     
-        obs = self._get_obs() # NEW structured observation
+        
         image_obs = obs["image"]
         
         hist_move = self.last_move
@@ -294,9 +295,9 @@ class GameEnv(Env):
         reward = 0
         
         if hist_move.count(move)>10:
-            reward-=20
+            reward-=2**(hist_move.count(move)-5)
         if hist_vision.count(mouse)>10:
-            reward-= 20
+            reward-= 2**(hist_vision.count(mouse)-5)
 
         # Reward GSI
         
@@ -343,7 +344,6 @@ class GameEnv(Env):
                 pygame.quit()
                 exit()
 
-    
         return obs, reward, terminated, truncated, {}
 
 

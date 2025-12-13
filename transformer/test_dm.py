@@ -14,7 +14,7 @@ CLASSES = ["Forward/Idle", "Left", "Backward", "Right"]
 
 # chargement des données de test
 full_ds = DeathmatchDataset("behaviorTreeTeamFeatureStore_28.hdf5", player="CT 0")
-train_size = int(0.8 * len(full_ds))
+train_size = int(0.9 * len(full_ds))
 val_size = len(full_ds) - train_size
 
 # IMPORTANT: On utilise la même seed que le train pour avoir les mêmes données de test

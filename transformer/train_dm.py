@@ -11,16 +11,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # configuration
-BATCH_SIZE = 512
+BATCH_SIZE = 64
 LR = 1e-4
-EPOCHS = 200
+EPOCHS = 50
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # chargement et Split des données
 full_ds = DeathmatchDataset("behaviorTreeTeamFeatureStore_28.hdf5", player="CT 0")
 
-# 80% Train, 20% Validation
-train_size = int(0.8 * len(full_ds))
+# 90% Train, 10% Validation
+train_size = int(0.9 * len(full_ds))
 val_size = len(full_ds) - train_size
 train_ds, val_ds = random_split(full_ds, [train_size, val_size], generator=torch.Generator().manual_seed(42))
 

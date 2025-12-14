@@ -234,7 +234,7 @@ class GameEnv(Env):
         #print(action)
         truncated = False
         obs = self._get_obs() # NEW structured observation
-        if time.time()-self.START>58*60:
+        if time.time()-self.START>57*60:
             pyautogui.press("C")
             time.sleep(0.1)
             pyautogui.write('mp_restartgame 1')
@@ -294,10 +294,10 @@ class GameEnv(Env):
         
         reward = 0
         
-        if hist_move.count(move)>10:
-            reward-=2**(hist_move.count(move)-5)
+        if hist_move.count(move)>12:
+            reward-=hist_move.count(move)*1.5
         if hist_vision.count(mouse)>10:
-            reward-= 2**(hist_vision.count(mouse)-5)
+            reward-= hist_vision.count(mouse)*1.5
 
         # Reward GSI
         
@@ -362,10 +362,10 @@ if __name__ == "__main__":
         
     start=True
     env = GameEnv()
-    model = PPO(MultiInputPolicy, env, verbose=1, n_steps=256, batch_size=64,ent_coef=0.1)
-
+    #model = PPO(MultiInputPolicy, env, verbose=1, n_steps=256, batch_size=64,ent_coef=0.1)
+    model = PPO.load("cs2_agentbien", env=env)
     try:
-        model.learn(total_timesteps=300000)
+        model.learn(total_timesteps=250000)
         model.save("cs2_agent")
     except KeyboardInterrupt:
         print("Arrêt")

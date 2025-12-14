@@ -8,7 +8,7 @@ Created on Tue Nov  4 12:42:55 2025
 from stable_baselines3 import PPO
 import time
 import threading
-from bot import GameEnv, app, aimbot, run_flask  # adapte le nom
+from bot import GameEnv, app, aimbot, run_flask 
 
 if __name__ == "__main__":
     # Lancer Flask (GSI)
@@ -18,14 +18,14 @@ if __name__ == "__main__":
     env = GameEnv()
 
     print("Chargement du modèle entraîné...")
-    model = PPO.load("cs2_agent", env=env)
+    model = PPO.load("cs2_agentbien", env=env)
 
     print("Lancement du test...")
     obs, _ = env.reset()
 
     while True:
         # Prédire la meilleure action
-        action, _ = model.predict(obs, deterministic=True)
+        action, _ = model.predict(obs, deterministic=False)
 
         # Appliquer l’action
         obs, reward, done, truncated, info = env.step(action)
